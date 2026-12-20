@@ -1,0 +1,4910 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Silhouette Symphony</title>
+  <script src="https://www.youtube.com/game_api/v1"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --gold: #f4ca64;
+      --gold-bright: #ffe69b;
+      --gold-dim: #b58938;
+      --velvet: #5a121b;
+      --velvet-dark: #2c080d;
+      --wood: #23140d;
+      --parchment: #f6ebd4;
+      --ink: #241710;
+      --panel-bg: rgba(28, 15, 11, 0.86);
+      --panel-border: rgba(244, 202, 100, 0.44);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #140a07;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--parchment);
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Fullscreen diegetic UI overlay */
+    #ui-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #hud-top.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 230, 155, 0.14);
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-left {
+      justify-self: start;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 176px;
+      max-width: 280px;
+    }
+    .act-kicker {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .act-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--parchment);
+      line-height: 1.15;
+    }
+    .timer-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .timer-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+    .timer-value.urgent {
+      color: #ff6b5b;
+      animation: pulseUrgent 0.6s infinite alternate;
+    }
+    .mode-pill {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #d6c3a5;
+      opacity: 0.88;
+    }
+
+    @keyframes pulseUrgent {
+      from { opacity: 1; transform: scale(1); }
+      to { opacity: 0.65; transform: scale(1.06); }
+    }
+
+    /* Center Match Meter */
+    .hud-center {
+      justify-self: center;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 8px 15px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .hud-center.locking {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 24px rgba(244, 202, 100, 0.55), inset 0 0 12px rgba(255, 230, 155, 0.2);
+    }
+
+    .match-ring-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+    }
+    .match-ring-wrap svg {
+      width: 44px;
+      height: 44px;
+      transform: rotate(-90deg);
+    }
+    .ring-bg {
+      fill: none;
+      stroke: rgba(244, 202, 100, 0.18);
+      stroke-width: 4;
+    }
+    .ring-match {
+      fill: none;
+      stroke: var(--gold);
+      stroke-width: 4;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.08s linear, stroke 0.2s;
+    }
+    .ring-lock {
+      fill: none;
+      stroke: #fff3c4;
+      stroke-width: 4.5;
+      stroke-linecap: round;
+    }
+    .match-ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--parchment);
+    }
+
+    .match-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 126px;
+      gap: 2px;
+    }
+    .match-label {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .match-status {
+      font-size: 14px;
+      color: var(--parchment);
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .hold-bar-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(244, 202, 100, 0.18);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+    .hold-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f4ca64, #fff4c8);
+      box-shadow: 0 0 8px rgba(255, 230, 155, 0.8);
+      transition: width 0.04s linear;
+    }
+
+    /* Right Controls */
+    .hud-right {
+      justify-self: end;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--parchment);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-family: 'Spectral', serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      white-space: nowrap;
+    }
+    .icon-btn:hover {
+      background: rgba(68, 24, 24, 0.92);
+      border-color: var(--gold-bright);
+    }
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+    .icon-btn.active {
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+    }
+
+    /* Bottom Controls / Puppet Switcher / Spotlight Gels */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 2px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #hud-bottom.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .bottom-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .puppet-switcher {
+      display: none;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      padding: 4px;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+    .puppet-switcher.show {
+      display: flex;
+    }
+    .puppet-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #d7c5a8;
+      font-family: 'Spectral', serif;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .puppet-tab.selected {
+      background: linear-gradient(180deg, #7c1c28, #4b0d15);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+      box-shadow: 0 0 12px rgba(244, 202, 100, 0.32);
+    }
+
+    .gel-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+    .gel-label {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+      margin-right: 2px;
+    }
+    .gel-swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 240, 200, 0.32);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease;
+      padding: 0;
+    }
+    .gel-swatch:hover {
+      transform: scale(1.16);
+      border-color: #fff6dc;
+    }
+    .gel-swatch.selected {
+      transform: scale(1.18);
+      border-color: #fff6dc;
+      box-shadow: 0 0 12px currentColor;
+    }
+    .gel-swatch[data-gel="amber"], .gel-swatch[data-story-gel="amber"], .gel-swatch[data-studio-gel="amber"] { background: radial-gradient(circle at 35% 35%, #fff0b8, #e69524); color: #ffcf66; }
+    .gel-swatch[data-gel="tungsten"], .gel-swatch[data-story-gel="tungsten"], .gel-swatch[data-studio-gel="tungsten"] { background: radial-gradient(circle at 35% 35%, #fffdf2, #e8c488); color: #ffe8b8; }
+    .gel-swatch[data-gel="rose"], .gel-swatch[data-story-gel="rose"], .gel-swatch[data-studio-gel="rose"] { background: radial-gradient(circle at 35% 35%, #ffe0ec, #e0528c); color: #ff8cb8; }
+    .gel-swatch[data-gel="indigo"], .gel-swatch[data-story-gel="indigo"], .gel-swatch[data-studio-gel="indigo"] { background: radial-gradient(circle at 35% 35%, #c8cdff, #3e3ed6); color: #7e86ff; }
+    .gel-swatch[data-gel="emerald"], .gel-swatch[data-story-gel="emerald"], .gel-swatch[data-studio-gel="emerald"] { background: radial-gradient(circle at 35% 35%, #a6ffd0, #169c5b); color: #47eb99; }
+    .gel-swatch[data-gel="cyan"], .gel-swatch[data-story-gel="cyan"], .gel-swatch[data-studio-gel="cyan"] { background: radial-gradient(circle at 35% 35%, #d6fbff, #1aa8cc); color: #6aeaff; }
+    .gel-swatch[data-gel="crimson"], .gel-swatch[data-story-gel="crimson"], .gel-swatch[data-studio-gel="crimson"] { background: radial-gradient(circle at 35% 35%, #ff9eb2, #c9183e); color: #ff5478; }
+    .gel-swatch[data-gel="sapphire"], .gel-swatch[data-story-gel="sapphire"], .gel-swatch[data-studio-gel="sapphire"] { background: radial-gradient(circle at 35% 35%, #a8ddff, #1d6ee6); color: #5eb3ff; }
+    .gel-swatch[data-gel="amethyst"], .gel-swatch[data-story-gel="amethyst"], .gel-swatch[data-studio-gel="amethyst"] { background: radial-gradient(circle at 35% 35%, #e2bdff, #7c2ae8); color: #c078ff; }
+
+    .control-hint {
+      font-size: 13px;
+      color: rgba(246, 235, 212, 0.88);
+      background: rgba(22, 11, 8, 0.76);
+      border: 1px solid rgba(244, 202, 100, 0.25);
+      padding: 5px 14px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+      text-align: center;
+    }
+    .control-hint strong {
+      color: var(--gold-bright);
+    }
+
+    /* Act Clear Floating Banner */
+    #act-banner {
+      position: absolute;
+      left: 50%;
+      top: 44%;
+      transform: translate(-50%, -50%) scale(0.92);
+      background: linear-gradient(180deg, #3a1114, #20090a);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 18px 32px;
+      text-align: center;
+      box-shadow: 0 0 42px rgba(244, 202, 100, 0.45), 0 14px 32px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease, visibility 0.35s;
+      z-index: 20;
+      min-width: 280px;
+    }
+    #act-banner.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: auto;
+    }
+    .banner-kicker {
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+    .banner-title {
+      font-size: 28px;
+      font-weight: 700;
+      color: #fff6dc;
+      margin: 4px 0;
+      text-shadow: 0 2px 12px rgba(244, 202, 100, 0.5);
+    }
+    .banner-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      color: var(--gold);
+    }
+    .banner-unlock {
+      margin-top: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(244, 202, 100, 0.16);
+      border: 1px solid rgba(255, 230, 155, 0.5);
+      color: #fff3c9;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+    }
+    .banner-unlock.show {
+      display: inline-block;
+    }
+    .banner-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Title & Modal Overlays */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+      background: radial-gradient(circle at 50% 45%, rgba(28, 12, 9, 0.28), rgba(14, 6, 5, 0.72));
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.35s ease, visibility 0.35s;
+    }
+    .overlay-screen.visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    /* Keep wardrobe semi-clear on left so player can admire 3D hats/scarves live on stage */
+    #screen-wardrobe {
+      justify-content: flex-end;
+      background: linear-gradient(90deg, rgba(14, 6, 5, 0.12) 0%, rgba(14, 6, 5, 0.62) 55%, rgba(14, 6, 5, 0.85) 100%);
+    }
+
+    .theatre-plaque {
+      width: min(520px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(40, 13, 15, 0.98), rgba(20, 9, 8, 0.99));
+      border: 2px solid var(--gold-dim);
+      border-radius: 16px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.8),
+        inset 0 0 0 1px rgba(255, 230, 155, 0.22),
+        0 0 36px rgba(244, 202, 100, 0.18);
+      position: relative;
+    }
+
+    .theatre-plaque.wide {
+      width: min(740px, 95vw);
+    }
+
+    .theatre-plaque.wardrobe-drawer {
+      width: min(440px, 94vw);
+      text-align: left;
+    }
+
+    .ornament-line {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      color: var(--gold);
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .ornament-line::before,
+    .ornament-line::after {
+      content: '';
+      height: 1px;
+      width: 34px;
+      background: linear-gradient(90deg, transparent, var(--gold));
+    }
+    .ornament-line::after {
+      background: linear-gradient(90deg, var(--gold), transparent);
+    }
+
+    .title-heading {
+      font-size: clamp(30px, 4.8vw, 42px);
+      font-weight: 700;
+      color: #fff3d1;
+      line-height: 1.08;
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.7), 0 0 24px rgba(244, 202, 100, 0.3);
+      margin-bottom: 8px;
+    }
+
+    .title-tagline {
+      font-size: 15px;
+      color: #e4d4b9;
+      line-height: 1.42;
+      margin-bottom: 18px;
+    }
+
+    .btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 9px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .theatre-btn {
+      font-family: 'Spectral', serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 11px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+    .theatre-btn:active {
+      transform: scale(0.97);
+    }
+
+    .theatre-btn.primary {
+      background: linear-gradient(180deg, #f6cf6e, #c99232);
+      color: #24130a;
+      border: 1px solid #ffebb3;
+      box-shadow: 0 6px 20px rgba(244, 202, 100, 0.32);
+    }
+    .theatre-btn.primary:hover {
+      background: linear-gradient(180deg, #ffe08a, #d9a03c);
+      box-shadow: 0 8px 26px rgba(244, 202, 100, 0.48);
+    }
+
+    .theatre-btn.secondary {
+      background: linear-gradient(180deg, #6b1924, #420c13);
+      color: var(--parchment);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+    .theatre-btn.secondary:hover {
+      background: linear-gradient(180deg, #83202d, #56111a);
+      border-color: var(--gold-bright);
+    }
+
+    .theatre-btn.ghost {
+      background: rgba(255, 240, 205, 0.07);
+      color: var(--gold-bright);
+      border: 1px solid rgba(244, 202, 100, 0.34);
+      font-size: 14px;
+      padding: 8px 14px;
+    }
+    .theatre-btn.ghost:hover {
+      background: rgba(244, 202, 100, 0.15);
+    }
+
+    .how-to-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(244, 202, 100, 0.2);
+      font-size: 12px;
+      color: #d9c8ac;
+    }
+    .how-to-item strong {
+      display: block;
+      color: var(--gold-bright);
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    /* Chapter & Level Selector (Playbill) */
+    .chapter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+    .chapter-tab {
+      background: rgba(255, 240, 205, 0.06);
+      border: 1px solid rgba(244, 202, 100, 0.28);
+      color: #e0cfa8;
+      font-family: 'Spectral', serif;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chapter-tab.selected {
+      background: linear-gradient(180deg, #f6cf6e, #c99232);
+      color: #24130a;
+      border-color: #ffebb3;
+    }
+    .chapter-desc {
+      font-size: 13px;
+      color: #d8c7aa;
+      margin-bottom: 12px;
+    }
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+      max-height: 44dvh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .level-card {
+      background: rgba(24, 11, 9, 0.85);
+      border: 1px solid rgba(244, 202, 100, 0.3);
+      border-radius: 10px;
+      padding: 9px 8px;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+      color: var(--parchment);
+      font-family: 'Spectral', serif;
+    }
+    .level-card:hover:not(.locked) {
+      transform: translateY(-2px);
+      border-color: var(--gold-bright);
+      background: rgba(68, 22, 24, 0.9);
+    }
+    .level-card.current {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 12px rgba(244, 202, 100, 0.35);
+    }
+    .level-card.completed {
+      border-color: rgba(145, 224, 152, 0.55);
+    }
+    .level-card.locked {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .level-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+    .level-card-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #fff3d6;
+    }
+    .level-card-meta {
+      font-size: 11px;
+      color: #cbb899;
+      margin-top: 3px;
+    }
+
+    /* Wardrobe Dressing Room */
+    .wardrobe-section-title {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+      margin: 12px 0 8px;
+    }
+    .wardrobe-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .wardrobe-card {
+      background: rgba(24, 11, 9, 0.85);
+      border: 1px solid rgba(244, 202, 100, 0.28);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      color: var(--parchment);
+      font-family: 'Spectral', serif;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .wardrobe-card:hover:not(.locked) {
+      border-color: var(--gold-bright);
+      background: rgba(70, 22, 24, 0.9);
+    }
+    .wardrobe-card.equipped {
+      border-color: var(--gold-bright);
+      background: rgba(112, 34, 34, 0.88);
+      box-shadow: 0 0 12px rgba(244, 202, 100, 0.35);
+    }
+    .wardrobe-card.locked {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .wardrobe-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 236, 184, 0.65);
+      flex-shrink: 0;
+    }
+    .wardrobe-info {
+      min-width: 0;
+    }
+    .wardrobe-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff3d6;
+      line-height: 1.15;
+    }
+    .wardrobe-sub {
+      font-size: 11px;
+      color: #d3c0a2;
+      line-height: 1.2;
+    }
+
+    /* Leaderboard Table */
+    .lb-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 18px;
+      font-size: 14px;
+    }
+    .lb-table th {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      border-bottom: 1px solid rgba(244, 202, 100, 0.3);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .lb-table th:last-child,
+    .lb-table td:last-child {
+      text-align: right;
+    }
+    .lb-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(244, 202, 100, 0.12);
+      color: var(--parchment);
+    }
+    .lb-table tr.highlight td {
+      color: var(--gold-bright);
+      font-weight: 700;
+      background: rgba(244, 202, 100, 0.1);
+    }
+    .lb-time {
+      font-family: 'Space Mono', monospace;
+      color: var(--gold-bright);
+    }
+
+    .initials-form {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+      margin: 12px 0;
+    }
+    .initials-input {
+      background: rgba(18, 8, 6, 0.85);
+      border: 1px solid var(--gold);
+      border-radius: 8px;
+      color: var(--gold-bright);
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      text-align: center;
+      width: 120px;
+      padding: 8px 10px;
+      outline: none;
+    }
+    .initials-input:focus {
+      box-shadow: 0 0 12px rgba(244, 202, 100, 0.45);
+    }
+
+    .stat-summary {
+      font-family: 'Space Mono', monospace;
+      font-size: 22px;
+      color: var(--gold-bright);
+      margin: 8px 0 4px;
+    }
+
+    @media (max-width: 780px) {
+      #ui-layer {
+        padding: 10px 12px;
+      }
+      #hud-top {
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        gap: 6px;
+      }
+      .hud-left {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+        padding: 6px 10px;
+      }
+      .hud-right {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .hud-center {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        padding: 6px 12px;
+      }
+      .act-title {
+        font-size: 15px;
+      }
+      .icon-btn {
+        padding: 6px 9px;
+        font-size: 12px;
+      }
+      .control-hint {
+        font-size: 11px;
+        padding: 4px 10px;
+      }
+      .how-to-strip {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+    }
+
+    @media (max-height: 500px) {
+      .theatre-plaque {
+        padding: 14px 18px;
+        width: min(560px, 94vw);
+      }
+      .title-heading {
+        font-size: 26px;
+        margin-bottom: 4px;
+      }
+      .title-tagline {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .btn-stack {
+        flex-direction: row;
+        justify-content: center;
+        margin-bottom: 8px;
+      }
+      .theatre-btn {
+        font-size: 14px;
+        padding: 8px 14px;
+      }
+      .how-to-strip {
+        display: none;
+      }
+    }
+
+    /* Backstage Scene Designer */
+    .scenery-plaque {
+      width: min(820px, 96vw);
+      text-align: left;
+      padding: 18px 22px;
+    }
+    .scenery-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(220px, 1fr);
+      gap: 14px;
+      align-items: start;
+      margin-top: 8px;
+    }
+    .scenery-canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 540 / 330;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid var(--gold-dim);
+      background: radial-gradient(circle at 50% 50%, #f3dfba 0%, #dfc28e 75%, #c5a16a 100%);
+      box-shadow: inset 0 0 24px rgba(36, 18, 10, 0.35), 0 8px 22px rgba(0, 0, 0, 0.55);
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .scenery-canvas-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #scenery-overlay-canvas {
+      pointer-events: none;
+    }
+    .scenery-tools-col {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .tool-section-label {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .tool-pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .tool-pill {
+      background: rgba(24, 11, 9, 0.85);
+      border: 1px solid rgba(244, 202, 100, 0.3);
+      color: var(--parchment);
+      font-family: 'Spectral', serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .tool-pill:hover {
+      border-color: var(--gold-bright);
+      background: rgba(74, 24, 24, 0.9);
+    }
+    .tool-pill.selected {
+      background: linear-gradient(180deg, #f6cf6e, #c99232);
+      color: #24130a;
+      border-color: #ffebb3;
+    }
+    .palette-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .color-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 240, 200, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+      padding: 0;
+    }
+    .color-swatch:hover {
+      transform: scale(1.12);
+    }
+    .color-swatch.selected {
+      transform: scale(1.16);
+      border-color: #fff6dc;
+      box-shadow: 0 0 10px rgba(255, 230, 155, 0.75);
+    }
+    .scenery-tip {
+      font-size: 12px;
+      color: #d6c3a4;
+      line-height: 1.3;
+      margin-top: 6px;
+    }
+
+    /* Photo Mode HUD & Camera Flash */
+    #photo-flash {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle, #fffdf4 0%, #ffe6a6 100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 45;
+      transition: opacity 0.45s ease-out;
+    }
+    #photo-flash.flash {
+      opacity: 0.92;
+      transition: none;
+    }
+
+    #photo-hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      z-index: 25;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s;
+    }
+    #photo-hud.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+    #game-container.photo-active #ui-layer,
+    #game-container.photo-active #act-banner,
+    #game-container.photo-active .overlay-screen:not(.visible) {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      transition: none !important;
+      pointer-events: none !important;
+    }
+    #photo-hud.ui-hidden .photo-chrome {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .photo-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      transition: opacity 0.22s ease;
+    }
+    .photo-badge {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+    .photo-badge-kicker {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+    .photo-badge-sub {
+      font-size: 12px;
+      color: #e4d4b9;
+      margin-top: 2px;
+    }
+    .photo-bottom-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 0.22s ease;
+    }
+    .photo-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 7px 11px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(6px);
+    }
+    .photo-strip-label {
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      font-weight: 700;
+      margin-right: 3px;
+    }
+    .photo-toast {
+      position: absolute;
+      left: 50%;
+      top: 76px;
+      transform: translateX(-50%) translateY(-8px);
+      background: linear-gradient(180deg, #3e1416, #21090b);
+      border: 1px solid var(--gold);
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff3d1;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 40;
+    }
+    .photo-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #btn-photo-show-ui {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      z-index: 26;
+      display: none;
+    }
+    #photo-hud.visible.ui-hidden #btn-photo-show-ui {
+      display: inline-block;
+      pointer-events: auto;
+    }
+
+    /* Keepsake Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 10px;
+      max-height: 48dvh;
+      overflow-y: auto;
+      margin: 12px 0 16px;
+      padding-right: 4px;
+    }
+    .gallery-card {
+      background: rgba(22, 10, 8, 0.9);
+      border: 1px solid rgba(244, 202, 100, 0.32);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+    }
+    .gallery-card img {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      display: block;
+      background: #140806;
+    }
+    .gallery-card-body {
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .gallery-card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff3d6;
+      line-height: 1.2;
+    }
+    .gallery-card-meta {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+    .gallery-card-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 3px;
+    }
+    .gallery-empty {
+      padding: 28px 14px;
+      color: #d8c6a6;
+      font-size: 14px;
+      text-align: center;
+    }
+
+    @media (max-width: 780px) {
+      .scenery-layout {
+        grid-template-columns: 1fr;
+      }
+      .photo-top-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+
+    /* Story Mode Studio & Saved Tales */
+    .story-plaque {
+      width: min(820px, 96vw);
+      text-align: left;
+      padding: 14px 18px;
+    }
+    .story-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 4px 0 9px;
+    }
+    .story-section {
+      background: rgba(20, 9, 8, 0.72);
+      border: 1px solid rgba(244, 202, 100, 0.24);
+      border-radius: 10px;
+      padding: 8px 11px;
+      margin-bottom: 8px;
+    }
+    .story-form-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .story-input,
+    .story-select,
+    .story-textarea {
+      background: rgba(16, 7, 6, 0.9);
+      border: 1px solid rgba(244, 202, 100, 0.36);
+      border-radius: 7px;
+      color: var(--parchment);
+      font-family: 'Spectral', serif;
+      font-size: 13px;
+      padding: 5px 8px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .story-input:focus,
+    .story-select:focus,
+    .story-textarea:focus {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 8px rgba(244, 202, 100, 0.35);
+    }
+    .story-cast-list,
+    .story-cue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 15.5dvh;
+      overflow-y: auto;
+      padding-right: 3px;
+    }
+    .story-cast-row {
+      display: grid;
+      grid-template-columns: auto 1.1fr 1fr 0.95fr 0.95fr auto;
+      gap: 5px;
+      align-items: center;
+      background: rgba(34, 14, 12, 0.75);
+      border: 1px solid rgba(244, 202, 100, 0.2);
+      border-radius: 8px;
+      padding: 4px 7px;
+    }
+    .story-cue-row {
+      display: grid;
+      grid-template-columns: 60px 110px 1fr auto;
+      gap: 5px;
+      align-items: center;
+      background: rgba(34, 14, 12, 0.75);
+      border: 1px solid rgba(244, 202, 100, 0.2);
+      border-radius: 8px;
+      padding: 4px 7px;
+    }
+    .story-slot-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--gold-bright);
+      background: rgba(244, 202, 100, 0.14);
+      border: 1px solid rgba(244, 202, 100, 0.32);
+      border-radius: 6px;
+      padding: 3px 6px;
+    }
+    .story-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #e6d6bc;
+      cursor: pointer;
+    }
+    .story-toggle-label input {
+      accent-color: #f4ca64;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .saved-tales-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 10px;
+      max-height: 48dvh;
+      overflow-y: auto;
+      margin: 6px 0 12px;
+      padding-right: 4px;
+    }
+    .saved-tale-card {
+      background: rgba(24, 10, 9, 0.92);
+      border: 1px solid rgba(244, 202, 100, 0.32);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .saved-tale-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff3d6;
+      line-height: 1.2;
+    }
+    .saved-tale-meta {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--gold);
+    }
+    .saved-tale-cast {
+      font-size: 12.5px;
+      color: #d8c7ab;
+      line-height: 1.28;
+    }
+    .saved-tale-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    /* Live Story Stage HUD (Recording & Playback) */
+    #story-hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      z-index: 24;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.28s ease, visibility 0.28s;
+    }
+    #story-hud.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+    .story-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .story-status-badge {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      min-width: 210px;
+    }
+    .story-status-kicker {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+    .rec-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ff3b4e;
+      box-shadow: 0 0 10px #ff3b4e;
+      display: none;
+      animation: recPulse 0.9s infinite alternate;
+    }
+    #story-hud.recording .rec-dot {
+      display: inline-block;
+    }
+    @keyframes recPulse {
+      from { opacity: 1; transform: scale(1); }
+      to { opacity: 0.35; transform: scale(0.82); }
+    }
+    .story-status-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff4d8;
+      margin-top: 2px;
+    }
+    .story-mic-status {
+      font-size: 11.5px;
+      color: #d9c7a8;
+      margin-top: 2px;
+    }
+    .story-bottom-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    #story-subtitle {
+      display: none;
+      max-width: min(680px, 92vw);
+      background: linear-gradient(180deg, rgba(34, 12, 13, 0.94), rgba(18, 7, 7, 0.96));
+      border: 1px solid rgba(244, 202, 100, 0.62);
+      border-radius: 12px;
+      padding: 10px 18px;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), 0 0 22px rgba(244, 202, 100, 0.2);
+      margin-bottom: 4px;
+    }
+    #story-subtitle.show {
+      display: block;
+    }
+    .story-sub-speaker {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .story-sub-text {
+      font-size: 16px;
+      color: #fff6e0;
+      line-height: 1.35;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+    .story-progress-track {
+      width: min(460px, 86vw);
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(244, 202, 100, 0.2);
+      border: 1px solid rgba(244, 202, 100, 0.32);
+      overflow: hidden;
+      display: none;
+    }
+    #story-hud.playback .story-progress-track {
+      display: block;
+    }
+    .story-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f4ca64, #fff2c2);
+      transition: width 0.08s linear;
+    }
+    @media (max-width: 780px) {
+      .story-cast-row {
+        grid-template-columns: auto 1fr 1fr;
+      }
+      .story-cue-row {
+        grid-template-columns: 58px 1fr auto;
+      }
+      .story-cue-row input[data-field="text"] {
+        grid-column: 1 / -1;
+      }
+    }
+
+    /* Wardrobe Musical Instrument Swatch */
+    .theatre-plaque.wardrobe-drawer {
+      padding: 16px 18px;
+    }
+    .theatre-plaque.wardrobe-drawer .wardrobe-section-title {
+      margin: 8px 0 5px;
+    }
+    .theatre-plaque.wardrobe-drawer .wardrobe-card {
+      padding: 6px 8px;
+      gap: 7px;
+    }
+    .wardrobe-swatch.instrument-swatch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    /* Theatre Lobby & Marquee Poster Designer */
+    .lobby-plaque {
+      width: min(880px, 96vw);
+      text-align: left;
+      padding: 12px 18px 14px;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 214, 128, 0.11), transparent 52%),
+        linear-gradient(180deg, rgba(44, 14, 16, 0.97), rgba(18, 8, 7, 0.99));
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+    .overlay-screen:not(.visible) .lobby-plaque {
+      transform: translateY(10px) scale(0.985);
+    }
+    .lobby-marquee {
+      position: relative;
+      background:
+        radial-gradient(ellipse at 50% 50%, rgba(255, 210, 118, 0.14), transparent 72%),
+        linear-gradient(180deg, #431216, #210709);
+      border: 2px solid var(--gold);
+      border-radius: 12px;
+      padding: 6px 14px;
+      text-align: center;
+      margin: 4px 0 9px;
+      box-shadow:
+        0 0 28px rgba(244, 202, 100, 0.3),
+        inset 0 0 0 3px rgba(255, 232, 168, 0.18),
+        inset 0 0 18px rgba(0, 0, 0, 0.65);
+    }
+    .lobby-marquee-bulbs {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 6px;
+      margin-bottom: 3px;
+    }
+    .lobby-marquee-bulbs.bottom {
+      margin-bottom: 0;
+      margin-top: 4px;
+    }
+    .lobby-marquee-bulbs span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #fff6cf;
+      box-shadow: 0 0 8px #f4ca64, 0 0 14px rgba(255, 200, 88, 0.72);
+      display: inline-block;
+      animation: marqueeBulbChase 1.8s ease-in-out infinite alternate;
+    }
+    .lobby-marquee-bulbs span:nth-child(even) {
+      animation-delay: 0.9s;
+    }
+    .lobby-marquee-bulbs.bottom span:nth-child(odd) {
+      animation-delay: 0.9s;
+    }
+    .lobby-marquee-bulbs.bottom span:nth-child(even) {
+      animation-delay: 0s;
+    }
+    @keyframes marqueeBulbChase {
+      0% {
+        opacity: 0.52;
+        transform: scale(0.88);
+        box-shadow: 0 0 4px #d9a03c;
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1.16);
+        box-shadow: 0 0 10px #fff0b8, 0 0 18px rgba(244, 202, 100, 0.85);
+      }
+    }
+    .lobby-marquee-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .lobby-marquee-title {
+      font-size: clamp(18px, 2.6vw, 23px);
+      font-weight: 700;
+      color: #fff6dc;
+      text-shadow: 0 0 18px rgba(244, 202, 100, 0.56);
+      line-height: 1.12;
+      margin-top: 1px;
+    }
+    .lobby-marquee-sub {
+      font-size: 12.5px;
+      color: #e4cfa9;
+      margin-top: 1px;
+    }
+
+    .lobby-wall {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 214, 128, 0.16), transparent 64%),
+        repeating-linear-gradient(90deg, rgba(116, 24, 34, 0.48) 0px, rgba(116, 24, 34, 0.48) 18px, rgba(72, 12, 20, 0.58) 18px, rgba(72, 12, 20, 0.58) 36px);
+      border: 1px solid rgba(244, 202, 100, 0.38);
+      border-bottom: 7px solid #3c2113;
+      border-radius: 12px;
+      padding: 10px 10px 8px;
+      box-shadow:
+        inset 0 14px 30px rgba(0, 0, 0, 0.58),
+        inset 0 -3px 0 rgba(244, 202, 100, 0.18);
+    }
+    .lobby-wall-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .brass-frame-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      position: relative;
+    }
+    .brass-frame-lamp {
+      width: 44%;
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #9a6d24 0%, #ffe69b 50%, #9a6d24 100%);
+      box-shadow:
+        0 3px 14px rgba(255, 224, 138, 0.72),
+        0 10px 24px rgba(244, 202, 100, 0.28);
+      margin-bottom: -1px;
+    }
+    .brass-frame-label {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+    .brass-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 320 / 440;
+      border-radius: 9px;
+      padding: 10px;
+      background: linear-gradient(135deg, #fbe08a 0%, #8e5f1a 36%, #f4ca64 66%, #5f3a0e 100%);
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.76),
+        0 0 18px rgba(255, 186, 74, 0.36),
+        0 0 34px rgba(255, 138, 56, 0.16),
+        inset 0 1px 2px rgba(255, 248, 220, 0.8),
+        inset 0 -2px 3px rgba(42, 22, 6, 0.78);
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .brass-frame::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: 7px;
+      border: 1.5px solid rgba(255, 214, 120, 0.85);
+      box-shadow:
+        0 0 8px rgba(255, 188, 76, 0.78),
+        0 0 18px rgba(255, 134, 64, 0.42),
+        inset 0 0 10px rgba(255, 198, 92, 0.45);
+      pointer-events: none;
+      animation: neonFramePulse 3.2s ease-in-out infinite;
+    }
+    body.quality-ultra .brass-frame::before {
+      box-shadow:
+        0 0 12px rgba(255, 206, 102, 0.92),
+        0 0 26px rgba(255, 140, 68, 0.56),
+        inset 0 0 13px rgba(255, 212, 112, 0.58);
+    }
+    @keyframes neonFramePulse {
+      0%, 100% {
+        opacity: 0.74;
+        filter: brightness(0.95);
+      }
+      50% {
+        opacity: 1;
+        filter: brightness(1.22);
+      }
+    }
+    .frame-bulbs-ring {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .frame-bulb {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fff4c2 55%, #f4b942 100%);
+      border: 1px solid rgba(54, 24, 6, 0.72);
+      box-shadow: 0 0 7px #ffd670, 0 0 13px rgba(255, 178, 68, 0.92);
+      animation: frameBulbChase 1.4s linear infinite;
+    }
+    body.quality-ultra .frame-bulb {
+      box-shadow: 0 0 9px #fff2c2, 0 0 18px rgba(255, 192, 78, 1);
+    }
+    @keyframes frameBulbChase {
+      0%, 100% {
+        opacity: 0.36;
+        transform: translate(-50%, -50%) scale(0.8);
+      }
+      22% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.26);
+      }
+      48% {
+        opacity: 0.55;
+        transform: translate(-50%, -50%) scale(0.92);
+      }
+    }
+    .brass-frame:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.82), 0 0 26px rgba(255, 202, 92, 0.62);
+    }
+    .brass-frame.selected {
+      box-shadow: 0 0 0 2px #fff2c2, 0 0 28px rgba(255, 204, 96, 0.76);
+    }
+    .brass-frame-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #1a0b09;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+      border: 1px solid rgba(40, 18, 6, 0.85);
+    }
+    .brass-frame-inner::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(255, 236, 178, 0.14) 0%, transparent 34%, rgba(0, 0, 0, 0.14) 100%);
+    }
+    .brass-frame-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Interactive Foley Prop test button & Story Mode Shadow Puzzle Cards */
+    .foley-card-wrap {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+    }
+    .foley-card-wrap .wardrobe-card {
+      flex: 1;
+    }
+    .foley-test-btn {
+      flex: 0 0 auto;
+      padding: 0 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(244, 202, 100, 0.44);
+      background: linear-gradient(180deg, rgba(84, 34, 24, 0.92), rgba(46, 16, 12, 0.95));
+      color: #ffe7a8;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .foley-test-btn:hover {
+      background: linear-gradient(180deg, rgba(126, 52, 32, 0.96), rgba(74, 26, 16, 0.98));
+      box-shadow: 0 0 12px rgba(244, 202, 100, 0.35);
+      transform: translateY(-1px);
+    }
+    .story-new-badge {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.06em;
+      background: rgba(244, 202, 100, 0.24);
+      border: 1px solid rgba(244, 202, 100, 0.65);
+      color: #fff2c4;
+      vertical-align: middle;
+    }
+    .story-puzzle-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 8px 0 12px;
+    }
+    .story-puzzle-card {
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 210, 118, 0.14), transparent 62%),
+        linear-gradient(180deg, rgba(46, 18, 16, 0.94), rgba(22, 9, 8, 0.98));
+      border: 1px solid rgba(244, 202, 100, 0.42);
+      border-radius: 10px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .story-puzzle-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 224, 138, 0.82);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.62), 0 0 18px rgba(244, 202, 100, 0.24);
+    }
+    .story-puzzle-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+    .story-puzzle-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff4d8;
+      line-height: 1.22;
+    }
+    .story-puzzle-desc {
+      font-size: 12px;
+      color: #d8c29d;
+      line-height: 1.35;
+      flex: 1;
+    }
+    .story-puzzle-meta {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: #e9d2a2;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    @media (max-width: 720px) {
+      .story-puzzle-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .brass-frame-empty {
+      text-align: center;
+      padding: 10px;
+      color: #c8b28e;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+    .brass-frame-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+    }
+    .brass-frame-actions .tool-pill {
+      padding: 3px 7px;
+      font-size: 11px;
+    }
+
+    .lobby-archive-bar {
+      margin-top: 9px;
+      background: rgba(20, 9, 8, 0.78);
+      border: 1px solid rgba(244, 202, 100, 0.25);
+      border-radius: 10px;
+      padding: 8px 11px;
+    }
+    .lobby-archive-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 2px 2px;
+    }
+    .lobby-archive-card {
+      flex: 0 0 150px;
+      background: rgba(34, 14, 12, 0.88);
+      border: 1px solid rgba(244, 202, 100, 0.28);
+      border-radius: 8px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .lobby-archive-thumb {
+      width: 100%;
+      aspect-ratio: 320 / 440;
+      border-radius: 4px;
+      object-fit: cover;
+      border: 1px solid rgba(244, 202, 100, 0.45);
+      background: #140806;
+    }
+    .lobby-archive-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff3d6;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Marquee Poster Designer Layout */
+    .poster-designer-layout {
+      display: grid;
+      grid-template-columns: minmax(200px, 248px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .poster-preview-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .poster-canvas-frame {
+      width: min(230px, 68vw);
+      aspect-ratio: 320 / 440;
+      padding: 7px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #fbe08a 0%, #9b6c22 36%, #f4ca64 66%, #6e4612 100%);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), 0 0 22px rgba(244, 202, 100, 0.22), inset 0 1px 2px rgba(255, 248, 220, 0.78);
+    }
+    .poster-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 5px;
+      overflow: hidden;
+      touch-action: none;
+      cursor: crosshair;
+      background: #1c090a;
+    }
+    .poster-canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .poster-tools-col {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 51dvh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .poster-field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    /* Poster Inspect Lightbox */
+    #lobby-inspect-box {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(12, 5, 4, 0.86);
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    #lobby-inspect-box.visible {
+      display: flex;
+    }
+    .lobby-inspect-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 92vw;
+    }
+    .lobby-inspect-frame {
+      width: min(340px, 82vw);
+      aspect-ratio: 320 / 440;
+      padding: 10px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #f9dc84 0%, #9b6c22 40%, #f0c45c 70%, #6d4612 100%);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.88), 0 0 32px rgba(244, 202, 100, 0.35);
+    }
+    .lobby-inspect-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+    }
+
+    @media (max-width: 780px) {
+      .lobby-wall-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .poster-designer-layout {
+        grid-template-columns: 1fr;
+      }
+      .poster-field-grid {
+        grid-template-columns: 1fr;
+      }
+      .poster-tools-col {
+        max-height: none;
+      }
+    }
+
+    /* Interactive 3D Guestbook Podium Floating Prompt */
+    #guestbook-podium-prompt {
+      position: fixed;
+      z-index: 16;
+      transform: translate(-50%, -100%);
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      min-height: 36px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 222, 136, 0.85);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 218, 128, 0.25), transparent 65%),
+        linear-gradient(180deg, rgba(64, 20, 18, 0.94), rgba(30, 10, 9, 0.96));
+      color: #fff3d2;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65), 0 0 16px rgba(255, 198, 86, 0.36);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.2s ease;
+      white-space: nowrap;
+    }
+    #guestbook-podium-prompt.visible {
+      display: inline-flex;
+    }
+    #guestbook-podium-prompt:hover,
+    #guestbook-podium-prompt.hovered {
+      border-color: #ffe8a3;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72), 0 0 24px rgba(255, 212, 108, 0.65);
+      transform: translate(-50%, calc(-100% - 3px)) scale(1.04);
+    }
+    #guestbook-podium-prompt .gb-prompt-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ffd978;
+      box-shadow: 0 0 8px #ffc54a;
+      flex-shrink: 0;
+    }
+
+    /* Vintage Theatre Guestbook Open Ledger Modal */
+    .guestbook-plaque {
+      max-width: 920px;
+      width: min(94vw, 920px);
+      max-height: 95dvh;
+      padding: 10px 18px 10px;
+    }
+    .guestbook-book {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 0;
+      margin: 4px 0 6px;
+      padding: 7px;
+      border-radius: 12px;
+      background:
+        linear-gradient(135deg, #5e151f 0%, #3d0c13 50%, #52121b 100%);
+      border: 2px solid rgba(236, 188, 92, 0.72);
+      box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.72),
+        inset 0 0 0 3px rgba(244, 202, 100, 0.22);
+    }
+    .guestbook-page {
+      position: relative;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 249, 232, 0.75), rgba(242, 224, 186, 0.96) 78%),
+        #efe0be;
+      color: #2f1b10;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 290px;
+    }
+    .guestbook-page-left {
+      border-radius: 6px 2px 2px 6px;
+      border-right: 1px solid rgba(120, 78, 36, 0.35);
+      box-shadow: inset -14px 0 20px -12px rgba(72, 36, 12, 0.38);
+    }
+    .guestbook-page-right {
+      border-radius: 2px 6px 6px 2px;
+      border-left: 1px solid rgba(120, 78, 36, 0.22);
+      box-shadow: inset 14px 0 20px -12px rgba(72, 36, 12, 0.36);
+    }
+    .gb-page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      border-bottom: 1.5px double rgba(124, 82, 38, 0.45);
+      padding-bottom: 6px;
+    }
+    .gb-page-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: #4a1816;
+      letter-spacing: 0.02em;
+    }
+    .gb-summary-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #6b3d12;
+      background: rgba(212, 158, 58, 0.2);
+      border: 1px solid rgba(168, 114, 34, 0.38);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+    .gb-entries-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      transition: opacity 0.18s ease;
+    }
+    .gb-entries-list.turning {
+      opacity: 0.35;
+    }
+    .gb-entry-card {
+      background: rgba(255, 251, 240, 0.72);
+      border: 1px solid rgba(154, 108, 54, 0.3);
+      border-left: 3px solid #a26321;
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .gb-entry-card.fresh {
+      border-left-color: #c98a1c;
+      background: rgba(255, 246, 212, 0.92);
+      box-shadow: 0 0 14px rgba(235, 178, 56, 0.35);
+    }
+    .gb-entry-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .gb-entry-author {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #3d1414;
+    }
+    .gb-entry-stars {
+      color: #c47e10;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+    .gb-entry-text {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      line-height: 1.38;
+      color: #332014;
+      font-style: italic;
+      overflow-wrap: break-word;
+    }
+    .gb-entry-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: #78563a;
+    }
+    .gb-reaction-tag {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(138, 32, 44, 0.12);
+      border: 1px solid rgba(138, 32, 44, 0.28);
+      color: #6b1a24;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .gb-pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(124, 82, 38, 0.28);
+    }
+    .gb-page-btn {
+      min-height: 36px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid rgba(124, 82, 38, 0.45);
+      background: rgba(255, 248, 232, 0.85);
+      color: #4a1e16;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .gb-page-btn:hover:not(:disabled) {
+      background: #fff7e0;
+      transform: translateY(-1px);
+    }
+    .gb-page-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    .gb-page-indicator {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #6d482a;
+    }
+
+    /* Right Page: Signing Form */
+    .gb-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .gb-label {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #5b2d18;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .gb-input,
+    .gb-textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 6px;
+      border: 1px solid rgba(136, 92, 44, 0.45);
+      background: rgba(255, 252, 244, 0.88);
+      color: #2c180e;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .gb-input:focus,
+    .gb-textarea:focus {
+      border-color: #a6621c;
+      box-shadow: 0 0 0 2px rgba(212, 152, 48, 0.25);
+    }
+    .gb-textarea {
+      resize: vertical;
+      min-height: 56px;
+      max-height: 104px;
+      line-height: 1.35;
+    }
+    .gb-star-picker {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .gb-star-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid rgba(154, 108, 44, 0.35);
+      background: rgba(255, 250, 236, 0.78);
+      color: #c2b090;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, color 0.12s ease, background 0.12s ease;
+    }
+    .gb-star-btn.lit {
+      color: #d4890d;
+      background: rgba(255, 236, 178, 0.78);
+      border-color: rgba(196, 134, 24, 0.65);
+    }
+    .gb-star-btn:hover {
+      transform: scale(1.1);
+    }
+    .gb-rating-caption {
+      margin-left: 6px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: #6b3316;
+    }
+    .gb-reaction-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .gb-reaction-pill {
+      padding: 4px 9px;
+      min-height: 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(136, 86, 42, 0.4);
+      background: rgba(255, 250, 238, 0.78);
+      color: #542818;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .gb-reaction-pill.selected {
+      background: #7c1c28;
+      border-color: #c99432;
+      color: #fff3d2;
+    }
+    .gb-status-msg {
+      min-height: 18px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: #7c2418;
+      text-align: center;
+    }
+    .gb-status-msg.ok {
+      color: #24613b;
+    }
+    .gb-lobby-banner {
+      margin-top: 9px;
+      padding: 9px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(244, 202, 100, 0.42);
+      background:
+        radial-gradient(ellipse at 12% 50%, rgba(255, 206, 104, 0.18), transparent 60%),
+        rgba(32, 12, 11, 0.88);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .gb-lobby-banner-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .gb-lobby-banner-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff2cc;
+    }
+    .gb-lobby-banner-sub {
+      font-size: 12px;
+      color: #d8c29a;
+    }
+
+    @media (max-width: 780px) {
+      .guestbook-book {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .guestbook-page {
+        min-height: auto;
+        border-radius: 6px;
+        box-shadow: none;
+      }
+      .gb-star-btn {
+        width: 44px;
+        height: 44px;
+      }
+    }
+
+    /* Commemorative Collector Stamps & Theatrical Seals in Guestbook */
+    .gb-entry-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .gb-entry-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .gb-entry-stamp {
+      flex-shrink: 0;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transform: rotate(var(--stamp-tilt, -5deg));
+      user-select: none;
+      box-shadow:
+        0 2px 6px rgba(46, 20, 8, 0.25),
+        inset 0 0 0 1.5px rgba(255, 246, 214, 0.45);
+    }
+    .gb-entry-stamp svg {
+      width: 56px;
+      height: 56px;
+      display: block;
+      filter: drop-shadow(0 1px 1px rgba(42, 18, 6, 0.28));
+    }
+    .gb-entry-card.fresh .gb-entry-stamp {
+      animation: gbStampPress 0.46s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+    }
+    @keyframes gbStampPress {
+      0% {
+        opacity: 0;
+        transform: scale(1.65) rotate(calc(var(--stamp-tilt, -5deg) - 14deg));
+      }
+      70% {
+        opacity: 1;
+        transform: scale(0.92) rotate(var(--stamp-tilt, -5deg));
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotate(var(--stamp-tilt, -5deg));
+      }
+    }
+
+    .gb-stamp-picker {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .gb-stamp-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 3px 2px;
+      min-height: 42px;
+      border-radius: 7px;
+      border: 1px solid rgba(136, 86, 42, 0.36);
+      background: rgba(255, 250, 238, 0.8);
+      color: #4a2314;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.05;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+    .gb-stamp-btn:hover {
+      background: #fff6dc;
+      border-color: #b87822;
+      transform: translateY(-1px);
+    }
+    .gb-stamp-btn.selected {
+      background: linear-gradient(180deg, rgba(124, 28, 40, 0.94), rgba(86, 18, 28, 0.96));
+      border-color: #e4b24c;
+      color: #fff3d2;
+      box-shadow: 0 0 0 1.5px rgba(232, 182, 74, 0.55), 0 3px 10px rgba(72, 16, 22, 0.35);
+    }
+    .gb-stamp-btn svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+    .gb-stamp-icon-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+    }
+    .gb-stamp-none-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px dashed currentColor;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      opacity: 0.72;
+    }
+    .guestbook-page-right {
+      gap: 5px;
+    }
+    .guestbook-page-right .gb-field {
+      gap: 3px;
+    }
+    .guestbook-page-right .gb-input {
+      padding: 6px 9px;
+      font-size: 13px;
+    }
+    .guestbook-page-right .gb-textarea {
+      min-height: 44px;
+      padding: 6px 9px;
+      font-size: 13px;
+    }
+    .guestbook-page-right .gb-star-btn {
+      width: 32px;
+      height: 32px;
+      font-size: 18px;
+    }
+    .guestbook-page-right .gb-reaction-pill {
+      padding: 3px 8px;
+      min-height: 26px;
+      font-size: 11px;
+    }
+
+    /* Compact Floating Lighting & Theatre Settings Drawer (leaves live stage unobstructed) */
+    #settings-drawer {
+      position: fixed;
+      top: 94px;
+      right: 16px;
+      z-index: 50;
+      width: min(332px, calc(100vw - 32px));
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(244, 202, 100, 0.65);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 210, 118, 0.14), transparent 60%),
+        linear-gradient(180deg, rgba(44, 16, 15, 0.95), rgba(24, 9, 9, 0.97));
+      box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.72),
+        inset 0 0 0 1px rgba(255, 224, 148, 0.14);
+      color: #fff3d6;
+      pointer-events: auto;
+      display: none;
+      flex-direction: column;
+      gap: 11px;
+    }
+    #settings-drawer.visible {
+      display: flex;
+    }
+    .settings-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(244, 202, 100, 0.28);
+      padding-bottom: 7px;
+    }
+    .settings-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffe8a8;
+      letter-spacing: 0.03em;
+    }
+    .settings-close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid rgba(244, 202, 100, 0.35);
+      background: rgba(255, 232, 176, 0.08);
+      color: #ffe8a8;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .settings-close-btn:hover {
+      background: rgba(255, 214, 120, 0.2);
+    }
+    .settings-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .settings-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: #f6dfaf;
+    }
+    .settings-readout {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #ffd97a;
+    }
+    .settings-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255, 198, 92, 0.35), rgba(255, 224, 148, 0.85));
+      outline: none;
+      cursor: pointer;
+    }
+    .settings-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff5d2, #d89b32);
+      border: 2px solid #4a1a12;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 8px rgba(255, 206, 98, 0.5);
+      cursor: pointer;
+    }
+    .settings-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff5d2, #d89b32);
+      border: 2px solid #4a1a12;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 8px rgba(255, 206, 98, 0.5);
+      cursor: pointer;
+    }
+    .settings-presets {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .settings-preset-btn {
+      padding: 5px 4px;
+      min-height: 30px;
+      border-radius: 6px;
+      border: 1px solid rgba(244, 202, 100, 0.32);
+      background: rgba(255, 232, 180, 0.08);
+      color: #ebd5ab;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .settings-preset-btn:hover {
+      background: rgba(255, 214, 120, 0.18);
+      border-color: rgba(244, 202, 100, 0.65);
+    }
+    .settings-preset-btn.selected {
+      background: rgba(214, 148, 42, 0.34);
+      border-color: #ffd978;
+      color: #fff6dc;
+    }
+    .settings-subhint {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      color: #d6be96;
+      line-height: 1.3;
+    }
+    .settings-toggles {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(244, 202, 100, 0.2);
+    }
+    .settings-toggles .icon-btn {
+      width: 100%;
+      justify-content: center;
+      font-size: 12px;
+      padding: 6px 6px;
+    }
+    @media (max-width: 780px) {
+      .gb-stamp-picker {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      #settings-drawer {
+        top: 58px;
+        right: 10px;
+      }
+    }
+
+    /* Community Shadow Puppet Screening Room (Theatre Lobby) */
+    .screening-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(240px, 1fr);
+      gap: 14px;
+      align-items: start;
+      margin-top: 8px;
+    }
+    .screening-projector-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .screening-screen-frame {
+      position: relative;
+      border-radius: 10px;
+      padding: 6px;
+      background: linear-gradient(145deg, #c9963a, #6e4516 48%, #d9aa4d);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 240, 195, 0.45);
+    }
+    #lobby-screening-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      border-radius: 6px;
+      background: #1b100b;
+    }
+    .screening-now-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(24, 13, 8, 0.72);
+      border: 1px solid rgba(244, 202, 100, 0.25);
+    }
+    .screening-now-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: #fae0a4;
+    }
+    .screening-now-meta {
+      font-size: 12px;
+      color: #d7bf95;
+    }
+    .screening-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: center;
+    }
+    .screening-list-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .screening-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 330px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .screening-card {
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(244, 202, 100, 0.24);
+      background: rgba(28, 15, 10, 0.76);
+      color: #f6e7c8;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+    }
+    .screening-card:hover {
+      border-color: rgba(244, 202, 100, 0.65);
+      background: rgba(48, 24, 14, 0.88);
+    }
+    .screening-card.active {
+      border-color: #f4ca64;
+      background: linear-gradient(135deg, rgba(84, 38, 18, 0.92), rgba(44, 19, 10, 0.92));
+      box-shadow: 0 0 0 1px rgba(244, 202, 100, 0.35);
+    }
+    .screening-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+    .screening-card-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: #fde4aa;
+    }
+    .screening-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(244, 202, 100, 0.2);
+      color: #f7cf70;
+      border: 1px solid rgba(244, 202, 100, 0.45);
+      white-space: nowrap;
+    }
+    .screening-card-meta {
+      font-size: 12px;
+      color: #cbb28a;
+    }
+
+    /* Between-Acts Quick Wardrobe Strip on Curtain Call Banner */
+    .banner-wardrobe-strip {
+      display: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 8px 0 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(244, 202, 100, 0.22);
+    }
+    .banner-wardrobe-strip.show {
+      display: flex;
+    }
+    .banner-wardrobe-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 202, 100, 0.38);
+      background: rgba(34, 18, 11, 0.82);
+      color: #f8e5be;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .banner-wardrobe-chip:hover,
+    .banner-wardrobe-chip.equipped {
+      background: rgba(138, 68, 22, 0.85);
+      border-color: #f4ca64;
+      color: #fff6df;
+    }
+    .banner-wardrobe-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 780px) {
+      .screening-layout {
+        grid-template-columns: 1fr;
+      }
+      .screening-list {
+        max-height: 200px;
+      }
+    }
+
+    /* ============================================================
+       Vintage Vignette Framing Overlay (non-blocking stage layer)
+       ============================================================ */
+    #vintage-vignette-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.38s ease;
+      overflow: hidden;
+    }
+    #vintage-vignette-overlay.active {
+      opacity: 1;
+    }
+    #vintage-vignette-overlay .vignette-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.38s ease;
+    }
+    #vintage-vignette-overlay[data-frame="sepia_oval"] .vignette-sepia-oval {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 68% 64% at 50% 50%, rgba(36, 18, 8, 0) 46%, rgba(42, 20, 9, 0.42) 74%, rgba(20, 8, 4, 0.86) 100%);
+      box-shadow: inset 0 0 85px rgba(32, 14, 5, 0.72);
+    }
+    #vintage-vignette-overlay[data-frame="victorian_keyhole"] .vignette-keyhole {
+      opacity: 1;
+    }
+    #vintage-vignette-overlay[data-frame="ornate_arch"] .vignette-ornate-arch {
+      opacity: 1;
+    }
+    #vintage-vignette-overlay[data-frame="film_gate"] .vignette-film-gate {
+      opacity: 1;
+    }
+
+    /* Lighting & Settings Drawer — Theatrical Gels & Vignette Framing */
+    #settings-drawer {
+      max-height: calc(100dvh - 110px);
+      overflow-y: auto;
+    }
+    .settings-gel-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .settings-gel-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      min-height: 34px;
+      border-radius: 7px;
+      border: 1px solid rgba(244, 202, 100, 0.28);
+      background: rgba(255, 232, 180, 0.06);
+      color: #f4e2bc;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.18s ease, transform 0.12s ease;
+    }
+    .settings-gel-btn:hover {
+      background: rgba(255, 214, 120, 0.16);
+      border-color: rgba(244, 202, 100, 0.65);
+    }
+    .settings-gel-btn.selected {
+      background: rgba(214, 148, 42, 0.28);
+      border-color: #ffd978;
+      color: #fff8e2;
+      box-shadow: 0 0 12px rgba(244, 202, 100, 0.26);
+    }
+    .settings-gel-chip {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 245, 215, 0.65);
+      flex-shrink: 0;
+      box-shadow: 0 0 8px currentColor;
+    }
+    .settings-vignette-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .settings-vignette-btn {
+      padding: 6px 7px;
+      min-height: 32px;
+      border-radius: 6px;
+      border: 1px solid rgba(244, 202, 100, 0.28);
+      background: rgba(255, 232, 180, 0.06);
+      color: #ebd5ab;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .settings-vignette-btn:hover {
+      background: rgba(255, 214, 120, 0.16);
+      border-color: rgba(244, 202, 100, 0.65);
+    }
+    .settings-vignette-btn.selected {
+      background: rgba(214, 148, 42, 0.34);
+      border-color: #ffd978;
+      color: #fff6dc;
+    }
+    .settings-vignette-btn.span-2 {
+      grid-column: span 2;
+    }
+
+    /* ============================================================
+       Custom Puppet Designer Workshop Modal
+       ============================================================ */
+    .workshop-plaque {
+      width: min(1040px, calc(100vw - 24px));
+      max-height: calc(100dvh - 22px);
+      overflow-y: auto;
+      padding: 14px 18px;
+    }
+    .workshop-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.06fr) minmax(0, 1.06fr);
+      gap: 14px;
+      align-items: start;
+      margin-top: 6px;
+    }
+    .workshop-preview-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .workshop-stage-frame {
+      position: relative;
+      border-radius: 11px;
+      padding: 6px;
+      background: linear-gradient(145deg, #c9963a, #6e4516 48%, #d9aa4d);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 240, 195, 0.45);
+    }
+    #workshop-preview-canvas {
+      display: block;
+      width: 100%;
+      height: 235px;
+      border-radius: 7px;
+      background: #1b0e0a;
+      cursor: grab;
+      touch-action: none;
+    }
+    #workshop-preview-canvas:active {
+      cursor: grabbing;
+    }
+    .workshop-preview-tip {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(22, 10, 8, 0.78);
+      border: 1px solid rgba(244, 202, 100, 0.32);
+      color: #f4deb0;
+      font-size: 11px;
+      pointer-events: none;
+    }
+    .workshop-preview-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: rgba(22, 9, 8, 0.6);
+      border: 1px solid rgba(244, 202, 100, 0.24);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+    .workshop-preview-controls label {
+      font-size: 12px;
+      color: #f0d7a2;
+      font-weight: 700;
+    }
+    .workshop-preview-controls input[type="range"] {
+      flex: 1;
+      min-width: 100px;
+    }
+    .workshop-saved-shelf {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(22, 9, 8, 0.56);
+      border: 1px solid rgba(244, 202, 100, 0.24);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+    .workshop-saved-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .workshop-saved-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(244, 202, 100, 0.22);
+      background: rgba(45, 16, 14, 0.55);
+    }
+    .workshop-saved-row.active {
+      border-color: #ffd978;
+      background: rgba(124, 34, 28, 0.55);
+    }
+    .workshop-saved-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .workshop-saved-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff1cc;
+    }
+    .workshop-saved-sub {
+      font-size: 11px;
+      color: #d6ba88;
+    }
+    .workshop-saved-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .workshop-editor-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .workshop-box {
+      background: rgba(22, 9, 8, 0.58);
+      border: 1px solid rgba(244, 202, 100, 0.25);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .workshop-part-palette {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .workshop-part-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 6px 4px;
+      min-height: 46px;
+      border-radius: 7px;
+      border: 1px solid rgba(244, 202, 100, 0.3);
+      background: rgba(255, 232, 180, 0.07);
+      color: #f7e4bc;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    .workshop-part-btn:hover {
+      background: rgba(255, 214, 120, 0.2);
+      border-color: #ffd978;
+      transform: translateY(-1px);
+    }
+    .workshop-part-icon {
+      font-size: 15px;
+      color: #ffd978;
+      line-height: 1;
+    }
+    .workshop-parts-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-height: 76px;
+      overflow-y: auto;
+    }
+    .workshop-part-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 202, 100, 0.32);
+      background: rgba(48, 17, 15, 0.72);
+      color: #f3deb4;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .workshop-part-chip.selected {
+      background: rgba(214, 148, 42, 0.34);
+      border-color: #ffd978;
+      color: #fff8e2;
+    }
+    .workshop-inspector-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px 12px;
+    }
+    .workshop-slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .workshop-slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #e8cfa0;
+    }
+    .workshop-slider-head span:last-child {
+      font-family: 'Space Mono', monospace;
+      color: #ffd978;
+    }
+    .workshop-status-msg {
+      font-size: 12px;
+      color: #ffd978;
+      min-height: 16px;
+    }
+
+    /* Floating Main-Stage Custom Puppet Preview Bar */
+    #workshop-stage-bar {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(244, 202, 100, 0.7);
+      background: linear-gradient(180deg, rgba(46, 15, 14, 0.94), rgba(24, 9, 9, 0.96));
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.68);
+      color: #fff3d6;
+      pointer-events: auto;
+    }
+    #workshop-stage-bar.visible {
+      display: flex;
+    }
+    .workshop-stage-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffe8a8;
+    }
+
+    @media (max-width: 820px) {
+      .workshop-layout {
+        grid-template-columns: 1fr;
+      }
+      .workshop-part-palette {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      #workshop-preview-canvas {
+        height: 210px;
+      }
+    }
+    /* =========================================================================
+       Orchestra Pit (Music Composer), Act 5 Spotlight Cue Pill & Curtain Call
+       ========================================================================= */
+    .composer-plaque {
+      max-width: 980px;
+      width: min(96vw, 980px);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .composer-top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .composer-transport-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(24, 10, 7, 0.72);
+      border: 1px solid rgba(232, 185, 87, 0.28);
+      margin-bottom: 10px;
+    }
+
+    .composer-bpm-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #f3dfb8;
+    }
+
+    .composer-bpm-wrap input[type="range"] {
+      width: 110px;
+    }
+
+    .composer-grid-wrap {
+      overflow-x: auto;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(16, 7, 5, 0.78);
+      border: 1px solid rgba(232, 185, 87, 0.26);
+      margin-bottom: 10px;
+    }
+
+    .composer-step-header {
+      display: grid;
+      grid-template-columns: 128px repeat(16, minmax(26px, 1fr));
+      gap: 4px;
+      align-items: center;
+      margin-bottom: 6px;
+      min-width: 600px;
+    }
+
+    .composer-step-num {
+      text-align: center;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: rgba(245, 224, 180, 0.6);
+      padding: 2px 0;
+      border-radius: 4px;
+    }
+
+    .composer-step-num.measure-start {
+      color: #f4ca64;
+      font-weight: 700;
+    }
+
+    .composer-step-num.playhead {
+      background: rgba(244, 202, 100, 0.28);
+      color: #fff6dc;
+    }
+
+    .composer-track-row {
+      display: grid;
+      grid-template-columns: 128px repeat(16, minmax(26px, 1fr));
+      gap: 4px;
+      align-items: center;
+      margin-bottom: 5px;
+      min-width: 600px;
+    }
+
+    .composer-track-row.muted {
+      opacity: 0.45;
+    }
+
+    .composer-track-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: rgba(44, 20, 14, 0.85);
+      border: 1px solid rgba(232, 185, 87, 0.24);
+      font-size: 12px;
+      font-weight: 600;
+      color: #f8e9cc;
+    }
+
+    .composer-mute-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(232, 185, 87, 0.35);
+      color: #f4ca64;
+      font-size: 10px;
+      font-family: 'Space Mono', monospace;
+      border-radius: 4px;
+      padding: 2px 5px;
+      cursor: pointer;
+    }
+
+    .composer-mute-btn.is-muted {
+      background: rgba(180, 40, 40, 0.45);
+      color: #ffd0d0;
+    }
+
+    .composer-cell {
+      position: relative;
+      height: 32px;
+      border-radius: 6px;
+      border: 1px solid rgba(232, 185, 87, 0.2);
+      background: rgba(34, 16, 11, 0.85);
+      cursor: pointer;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 2px;
+      overflow: hidden;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+
+    .composer-cell.measure-alt {
+      background: rgba(46, 22, 15, 0.88);
+    }
+
+    .composer-cell:hover {
+      border-color: rgba(244, 202, 100, 0.68);
+      transform: translateY(-1px);
+    }
+
+    .composer-cell.playhead {
+      box-shadow: inset 0 0 0 2px rgba(255, 232, 148, 0.88);
+    }
+
+    .composer-cell-bar {
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      bottom: 2px;
+      border-radius: 4px;
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
+    .composer-cell-note {
+      position: relative;
+      z-index: 1;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #1c0b07;
+      text-shadow: 0 1px 0 rgba(255, 245, 215, 0.5);
+      pointer-events: none;
+    }
+
+    .composer-stingers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .composer-stinger-card {
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(28, 12, 8, 0.78);
+      border: 1px solid rgba(232, 185, 87, 0.24);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .composer-stinger-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f4ca64;
+      letter-spacing: 0.03em;
+    }
+
+    .composer-stinger-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .composer-stinger-select {
+      flex: 1;
+      background: rgba(18, 8, 6, 0.92);
+      color: #f8ead0;
+      border: 1px solid rgba(232, 185, 87, 0.35);
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-family: 'Spectral', serif;
+      font-size: 12px;
+    }
+
+    .composer-saved-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .composer-saved-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: rgba(38, 17, 11, 0.85);
+      border: 1px solid rgba(232, 185, 87, 0.28);
+      color: #f5e2bf;
+      font-size: 12px;
+    }
+
+    .composer-saved-chip.is-active {
+      border-color: #f4ca64;
+      background: rgba(112, 66, 20, 0.55);
+      box-shadow: 0 0 12px rgba(244, 202, 100, 0.25);
+    }
+
+    .composer-saved-chip button {
+      background: transparent;
+      border: none;
+      color: #f4ca64;
+      cursor: pointer;
+      font-size: 12px;
+      padding: 0 3px;
+    }
+
+    /* Cascading Spotlight Cue HUD Pill (Act 5 Finale) */
+    #hud-spotlight-cue {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(22, 10, 7, 0.82);
+      border: 1px solid rgba(244, 202, 100, 0.55);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.48);
+      color: #fae9c6;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    #hud-spotlight-cue.visible {
+      display: inline-flex;
+    }
+
+    .cue-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #f4ca64;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    /* Story Puzzle Custom Puppet Cast Bar */
+    .story-custom-cast-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: rgba(34, 15, 10, 0.78);
+      border: 1px solid rgba(232, 185, 87, 0.3);
+      font-size: 13px;
+      color: #f3dfb8;
+    }
+
+    .story-puzzle-card.finale-card {
+      border-color: rgba(244, 202, 100, 0.72);
+      background: linear-gradient(155deg, rgba(72, 26, 18, 0.92), rgba(34, 14, 10, 0.94));
+      box-shadow: 0 0 18px rgba(244, 202, 100, 0.2);
+    }
+
+    /* Act 5 Curtain Call Celebration Modal */
+    .curtain-call-plaque {
+      max-width: 560px;
+      text-align: center;
+    }
+
+    .curtain-call-stats {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin: 12px 0 16px;
+    }
+
+    .curtain-call-stat {
+      padding: 8px 14px;
+      border-radius: 9px;
+      background: rgba(28, 12, 8, 0.8);
+      border: 1px solid rgba(244, 202, 100, 0.32);
+      min-width: 120px;
+    }
+
+    .curtain-call-stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(245, 224, 180, 0.7);
+    }
+
+    .curtain-call-stat-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: #f4ca64;
+      margin-top: 2px;
+    }
+
+    /* Time Attack Challenge HUD & Mode Badges */
+    .ta-score-badge {
+      display: none;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffe69b;
+      background: rgba(124, 28, 40, 0.72);
+      border: 1px solid rgba(244, 202, 100, 0.52);
+      border-radius: 999px;
+      padding: 2px 9px;
+      margin-top: 3px;
+      width: fit-content;
+    }
+    .ta-score-badge.show {
+      display: inline-block;
+    }
+    #hud-obstacle-alert {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      background: rgba(112, 22, 26, 0.9);
+      border: 1px solid rgba(255, 178, 96, 0.72);
+      color: #ffe7c2;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 16;
+    }
+    #hud-obstacle-alert.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .theatre-btn.time-attack-cta {
+      background: linear-gradient(180deg, #8b2029, #540f17);
+      border: 1.5px solid #f4ca64;
+      color: #fff3cc;
+      box-shadow: 0 6px 20px rgba(139, 32, 41, 0.5), inset 0 1px 0 rgba(255, 232, 165, 0.3);
+    }
+    .theatre-btn.time-attack-cta:hover {
+      background: linear-gradient(180deg, #a62834, #68131d);
+      border-color: #ffe8a3;
+    }
+    #screen-title .theatre-plaque {
+      padding: 20px 26px 18px;
+    }
+    #screen-title .title-tagline {
+      margin-bottom: 12px;
+    }
+    #screen-title .btn-stack {
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    #screen-title .btn-stack .theatre-btn {
+      padding: 9px 18px;
+    }
+    #screen-title .how-to-strip {
+      margin-top: 10px;
+      padding-top: 10px;
+    }
+
+    /* Live Photo Mode Frame Preview Overlay */
+    #photo-frame-preview {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity 0.22s ease;
+      opacity: 0;
+    }
+    #photo-hud.visible #photo-frame-preview:not([data-frame="none"]) {
+      opacity: 1;
+    }
+    #photo-frame-preview[data-frame="gold_playbill"] {
+      border: 18px solid rgba(26, 11, 9, 0.92);
+      box-shadow: inset 0 0 0 3px #e6b852, inset 0 0 0 8px rgba(26, 11, 9, 0.9), inset 0 0 0 9px rgba(255, 234, 170, 0.55);
+    }
+    #photo-frame-preview[data-frame="torn_deckle"] {
+      border: 22px solid rgba(239, 227, 202, 0.9);
+      box-shadow: inset 0 0 0 2px rgba(72, 48, 28, 0.45), inset 0 0 22px rgba(52, 32, 18, 0.35);
+    }
+    #photo-frame-preview[data-frame="vintage_postcard"] {
+      border: 22px solid rgba(244, 234, 210, 0.92);
+      border-bottom-width: 58px;
+      box-shadow: inset 0 0 0 2px #5a3a24;
+    }
+    #photo-frame-preview .postcard-stamp-preview {
+      display: none;
+      position: absolute;
+      right: 14px;
+      bottom: -48px;
+      background: #6c1824;
+      border: 2px dashed #f4ca64;
+      color: #ffe7a3;
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 5px 8px;
+      line-height: 1.25;
+      text-align: center;
+    }
+    #photo-frame-preview[data-frame="vintage_postcard"] .postcard-stamp-preview {
+      display: block;
+    }
+    #photo-hud .photo-top-bar,
+    #photo-hud .photo-bottom-dock,
+    #photo-hud #btn-photo-show-ui {
+      position: relative;
+      z-index: 3;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Non-blocking Vintage Vignette Framing Overlay (pointer-events: none, sits below HUD & modals) -->
+    <div id="vintage-vignette-overlay" data-frame="none" aria-hidden="true">
+      <div class="vignette-layer vignette-sepia-oval"></div>
+
+      <!-- Victorian Keyhole Vignette -->
+      <svg class="vignette-layer vignette-keyhole" viewBox="0 0 1600 900" preserveAspectRatio="none">
+        <defs>
+          <mask id="mask-victorian-keyhole">
+            <rect width="1600" height="900" fill="white" />
+            <circle cx="800" cy="365" r="295" fill="black" />
+            <path d="M 650 515 L 950 515 L 1030 855 L 570 855 Z" fill="black" />
+          </mask>
+        </defs>
+        <rect width="1600" height="900" fill="rgba(14, 6, 4, 0.88)" mask="url(#mask-victorian-keyhole)" />
+        <path d="M 570 855 L 650 515 A 295 295 0 1 1 950 515 L 1030 855 Z" fill="none" stroke="rgba(232, 184, 86, 0.65)" stroke-width="6" />
+        <path d="M 556 866 L 638 518 A 308 308 0 1 1 962 518 L 1044 866 Z" fill="none" stroke="rgba(232, 184, 86, 0.25)" stroke-width="2" />
+      </svg>
+
+      <!-- Ornate Theatre Arch Vignette -->
+      <svg class="vignette-layer vignette-ornate-arch" viewBox="0 0 1600 900" preserveAspectRatio="none">
+        <defs>
+          <mask id="mask-ornate-arch">
+            <rect width="1600" height="900" fill="white" />
+            <path d="M 110 865 L 110 340 Q 110 70 800 52 Q 1490 70 1490 340 L 1490 865 Z" fill="black" />
+          </mask>
+        </defs>
+        <rect width="1600" height="900" fill="rgba(16, 6, 6, 0.86)" mask="url(#mask-ornate-arch)" />
+        <path d="M 110 865 L 110 340 Q 110 70 800 52 Q 1490 70 1490 340 L 1490 865 Z" fill="none" stroke="rgba(238, 192, 92, 0.62)" stroke-width="5" />
+        <path d="M 126 854 L 126 346 Q 126 92 800 72 Q 1474 92 1474 346 L 1474 854 Z" fill="none" stroke="rgba(238, 192, 92, 0.26)" stroke-width="2" stroke-dasharray="10 8" />
+      </svg>
+
+      <!-- Vintage Silent-Cinema Film Gate -->
+      <svg class="vignette-layer vignette-film-gate" viewBox="0 0 1600 900" preserveAspectRatio="none">
+        <defs>
+          <mask id="mask-film-gate">
+            <rect width="1600" height="900" fill="white" />
+            <rect x="78" y="54" width="1444" height="792" rx="48" ry="48" fill="black" />
+          </mask>
+        </defs>
+        <rect width="1600" height="900" fill="rgba(10, 6, 5, 0.9)" mask="url(#mask-film-gate)" />
+        <rect x="78" y="54" width="1444" height="792" rx="48" ry="48" fill="none" stroke="rgba(235, 200, 128, 0.42)" stroke-width="4" />
+        <!-- Subtle film gate sprocket notches along left & right edges -->
+        <g fill="rgba(235, 200, 128, 0.16)">
+          <rect x="22" y="110" width="32" height="44" rx="6" />
+          <rect x="22" y="250" width="32" height="44" rx="6" />
+          <rect x="22" y="390" width="32" height="44" rx="6" />
+          <rect x="22" y="530" width="32" height="44" rx="6" />
+          <rect x="22" y="670" width="32" height="44" rx="6" />
+          <rect x="1546" y="110" width="32" height="44" rx="6" />
+          <rect x="1546" y="250" width="32" height="44" rx="6" />
+          <rect x="1546" y="390" width="32" height="44" rx="6" />
+          <rect x="1546" y="530" width="32" height="44" rx="6" />
+          <rect x="1546" y="670" width="32" height="44" rx="6" />
+        </g>
+      </svg>
+    </div>
+
+    <div id="ui-layer">
+      <!-- Gameplay Top HUD -->
+      <div id="hud-top">
+        <div class="hud-card hud-left">
+          <div class="act-kicker" id="hud-act-num">ACT I OF 52</div>
+          <div class="act-title" id="hud-act-title">The Moon Rabbit</div>
+          <div class="timer-row">
+            <span class="timer-value" id="hud-timer">01:12.0</span>
+            <span class="mode-pill" id="hud-mode-label">TIMED</span>
+          </div>
+          <div class="ta-score-badge" id="hud-ta-score">SCORE: 0</div>
+        </div>
+
+        <div class="hud-card hud-center" id="hud-match-card">
+          <div class="match-ring-wrap">
+            <svg viewBox="0 0 48 48">
+              <circle class="ring-bg" cx="24" cy="24" r="20" />
+              <circle class="ring-match" id="ring-match-arc" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66" />
+              <circle class="ring-lock" id="ring-lock-arc" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66" />
+            </svg>
+            <div class="match-ring-center" id="hud-match-pct">0%</div>
+          </div>
+          <div class="match-info">
+            <div class="match-label">Shadow Match</div>
+            <div class="match-status" id="hud-match-status">Align 86% to Lock</div>
+            <div class="hold-bar-track"><div class="hold-bar-fill" id="hud-hold-bar"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-right interactive">
+          <button class="icon-btn" id="btn-playbill" title="Select Act / Chapter">Acts</button>
+          <button class="icon-btn" id="btn-lobby" title="Theatre Lobby &amp; Marquee Poster Designer">Lobby</button>
+          <button class="icon-btn" id="btn-story" title="Script &amp; record custom shadow theatre tales">Story</button>
+          <button class="icon-btn" id="btn-workshop" title="Craft custom wooden &amp; paper shadow puppets">Workshop</button>
+          <button class="icon-btn" id="btn-composer" title="Compose custom orchestral themes &amp; dynamic stingers">Music</button>
+          <button class="icon-btn" id="btn-wardrobe" title="Dress puppets &amp; place musical stage props">Wardrobe</button>
+          <button class="icon-btn" id="btn-scenery" title="Paint custom backdrop &amp; paper cutouts">Scenery</button>
+          <button class="icon-btn" id="btn-photo" title="Pause stage &amp; snap keepsake photo (P)">Photo</button>
+          <button class="icon-btn" id="btn-settings" title="Lighting Studio: Gels, Vignette &amp; Shadow Settings">Lighting</button>
+          <button class="icon-btn active" id="btn-quality" title="Toggle Graphics Quality (High / Ultra 8K)">Ultra 8K</button>
+          <button class="icon-btn active" id="btn-guide" title="Toggle target silhouette guide">Guide: On</button>
+          <button class="icon-btn" id="btn-mute" title="Toggle audio">Sound</button>
+          <button class="icon-btn" id="btn-menu" title="Return to title">Menu</button>
+        </div>
+      </div>
+
+      <!-- Time Attack Moving Obstacle Alert -->
+      <div id="hud-obstacle-alert" role="status" aria-live="polite">Obstacle Passing · Time Your Lock!</div>
+
+      <!-- Act 5 Cascading Spotlight Cue Pill -->
+      <div id="hud-spotlight-cue" role="status" aria-live="polite">
+        <span class="cue-dot" id="hud-spotlight-cue-dot"></span>
+        <span id="hud-spotlight-cue-text">Spotlight Cue: Overture Gold</span>
+      </div>
+
+      <!-- Gameplay Bottom Controls -->
+      <div id="hud-bottom">
+        <div class="bottom-controls-row">
+          <div class="puppet-switcher interactive" id="puppet-switcher"></div>
+          <div class="gel-bar interactive" id="gel-bar" role="group" aria-label="Stage spotlight colors">
+            <span class="gel-label">Spotlight</span>
+            <button class="gel-swatch selected" data-gel="amber" title="Warm Amber (L)" aria-label="Warm Amber"></button>
+            <button class="gel-swatch" data-gel="tungsten" title="Classic Tungsten (L)" aria-label="Classic Tungsten"></button>
+            <button class="gel-swatch" data-gel="rose" title="Rose Quartz (L)" aria-label="Rose Quartz"></button>
+            <button class="gel-swatch" data-gel="indigo" title="Deep Indigo (L)" aria-label="Deep Indigo"></button>
+            <button class="gel-swatch" data-gel="emerald" title="Emerald Velvet (L)" aria-label="Emerald Velvet"></button>
+            <button class="gel-swatch" data-gel="cyan" title="Moonlight Cyan (L)" aria-label="Moonlight Cyan"></button>
+            <button class="gel-swatch" data-gel="crimson" title="Ruby Crimson (L)" aria-label="Ruby Crimson"></button>
+            <button class="gel-swatch" data-gel="amethyst" title="Amethyst Velvet (L)" aria-label="Amethyst Velvet"></button>
+          </div>
+        </div>
+        <div class="control-hint" id="hud-hint">
+          <strong>Drag ↔</strong> Rotate Puppet · <strong>Drag ↕</strong> Move Spotlight · Hold to Lock
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Story Stage HUD (Recording & Playback) -->
+    <div id="story-hud">
+      <div class="story-top-bar">
+        <div class="story-status-badge">
+          <div class="story-status-kicker">
+            <span class="rec-dot"></span>
+            <span id="story-hud-kicker">STORY PERFORMANCE</span>
+          </div>
+          <div class="story-status-title" id="story-hud-title">Untitled Tale</div>
+          <div class="story-mic-status" id="story-hud-sub">Drag puppets &amp; spotlight live</div>
+        </div>
+
+        <div class="hud-right interactive" id="story-rec-controls">
+          <button class="icon-btn" id="btn-story-trigger-cue" title="Stamp &amp; trigger next narration cue now">Next Cue</button>
+          <button class="icon-btn active" id="btn-story-stop-rec" title="Finish recording &amp; save tale">Stop &amp; Save</button>
+          <button class="icon-btn" id="btn-story-cancel-rec" title="Cancel recording">Cancel</button>
+        </div>
+
+        <div class="hud-right interactive" id="story-play-controls" style="display: none;">
+          <button class="icon-btn" id="btn-story-play-pause" title="Pause or resume playback">Pause</button>
+          <button class="icon-btn" id="btn-story-restart" title="Restart performance from curtain rise">Restart</button>
+          <button class="icon-btn active" id="btn-story-tts-toggle" title="Toggle Web Speech voiceover">Voice: On</button>
+          <button class="icon-btn" id="btn-story-share-lobby" title="Publish this performance to the Theatre Lobby">Share to Lobby</button>
+          <button class="icon-btn" id="btn-story-exit-play" title="Return to Story Studio">Story Studio</button>
+        </div>
+      </div>
+
+      <div class="story-bottom-wrap">
+        <div id="story-subtitle">
+          <div class="story-sub-speaker" id="story-sub-speaker">Narrator</div>
+          <div class="story-sub-text" id="story-sub-text"></div>
+        </div>
+        <div class="story-progress-track">
+          <div class="story-progress-fill" id="story-progress-fill"></div>
+        </div>
+        <div class="bottom-controls-row" id="story-stage-controls">
+          <div class="puppet-switcher interactive" id="story-puppet-switcher"></div>
+          <div class="gel-bar interactive" id="story-gel-bar" role="group" aria-label="Story spotlight colors">
+            <span class="gel-label">Gel</span>
+            <button class="gel-swatch selected" data-story-gel="amber" title="Warm Amber" aria-label="Warm Amber"></button>
+            <button class="gel-swatch" data-story-gel="crimson" title="Ruby Crimson" aria-label="Ruby Crimson"></button>
+            <button class="gel-swatch" data-story-gel="sapphire" title="Royal Sapphire" aria-label="Royal Sapphire"></button>
+            <button class="gel-swatch" data-story-gel="emerald" title="Emerald Mist" aria-label="Emerald Mist"></button>
+            <button class="gel-swatch" data-story-gel="amethyst" title="Amethyst Velvet" aria-label="Amethyst Velvet"></button>
+          </div>
+        </div>
+        <div class="control-hint" id="story-stage-hint">
+          <strong>Drag ↔</strong> Rotate Puppet · <strong>Drag ↕</strong> Spotlight · <strong>1/2/3 or Tab</strong> Switch Puppet
+        </div>
+      </div>
+    </div>
+
+    <!-- Photo Mode Camera Flash -->
+    <div id="photo-flash"></div>
+    <div class="photo-toast" id="photo-toast">Keepsake saved!</div>
+
+    <!-- Photo Mode HUD -->
+    <div id="photo-hud">
+      <div id="photo-frame-preview" data-frame="gold_playbill" aria-hidden="true">
+        <div class="postcard-stamp-preview">SILHOUETTE<br>SYMPHONY<br>★ 5¢ ★</div>
+      </div>
+
+      <div class="photo-top-bar photo-chrome">
+        <div class="photo-badge">
+          <div class="photo-badge-kicker">Photo Mode · Stage Paused</div>
+          <div class="photo-badge-sub">Drag to Orbit · Scroll/Pinch to Zoom · Right-Drag to Pan</div>
+        </div>
+        <div class="hud-right interactive">
+          <button class="icon-btn" id="btn-photo-hide-ui" title="Hide controls (H)">Hide UI (H)</button>
+          <button class="icon-btn" id="btn-photo-gallery" title="View saved keepsakes">Gallery</button>
+          <button class="icon-btn active" id="btn-photo-exit" title="Resume stage (P / Esc)">Exit Photo</button>
+        </div>
+      </div>
+
+      <div class="photo-bottom-dock photo-chrome">
+        <div class="photo-strip interactive">
+          <span class="photo-strip-label">Angle</span>
+          <div class="tool-pill-row" id="photo-angle-row"></div>
+        </div>
+        <div class="photo-strip interactive">
+          <span class="photo-strip-label">Filter</span>
+          <div class="tool-pill-row" id="photo-filter-row"></div>
+        </div>
+        <div class="photo-strip interactive">
+          <span class="photo-strip-label">Frame</span>
+          <div class="tool-pill-row" id="photo-frame-row"></div>
+          <button class="theatre-btn secondary" id="btn-photo-snap" style="padding: 7px 14px; font-size: 13px; margin-left: 6px;">Snap Keepsake</button>
+          <button class="theatre-btn primary" id="btn-photo-postcard" style="padding: 7px 15px; font-size: 13px;">Export Postcard</button>
+        </div>
+      </div>
+
+      <button class="icon-btn interactive" id="btn-photo-show-ui">Show Controls (H)</button>
+    </div>
+
+    <!-- Act Clear Banner (Curtain Call / Between-Acts) -->
+    <div id="act-banner">
+      <div class="banner-kicker">SILHOUETTE LOCKED</div>
+      <div class="banner-title" id="banner-title">The Moon Rabbit</div>
+      <div class="banner-sub" id="banner-sub">Solved in 12,450 ms</div>
+      <div class="banner-unlock" id="banner-unlock"></div>
+      <div class="banner-wardrobe-strip" id="banner-wardrobe-strip"></div>
+      <div class="banner-actions">
+        <button class="theatre-btn ghost" id="btn-banner-photo" style="font-size: 13px; padding: 6px 12px;">Photo &amp; Postcard</button>
+        <button class="theatre-btn ghost" id="btn-banner-scenery" style="font-size: 13px; padding: 6px 12px;">Paint Scenery</button>
+        <button class="theatre-btn secondary" id="btn-banner-wardrobe" style="font-size: 13px; padding: 6px 12px;">Dress Puppets</button>
+      </div>
+    </div>
+
+    <!-- Floating 3D Guestbook Podium Prompt -->
+    <button id="guestbook-podium-prompt" type="button" title="Open the Theatre Lobby Guestbook">
+      <span class="gb-prompt-dot" aria-hidden="true"></span>
+      <span>Guestbook</span>
+    </button>
+
+    <!-- Title Overlay -->
+    <div class="overlay-screen visible" id="screen-title">
+      <div class="theatre-plaque">
+        <div class="ornament-line">52-Act Paper Theatre</div>
+        <h1 class="title-heading">Silhouette Symphony</h1>
+        <p class="title-tagline">
+          Rotate sculptural wooden puppets and guide the theatrical spotlight across 52 handcrafted acts — or race moving shadow obstacles in Time Attack Challenge.
+        </p>
+        <div class="btn-stack">
+          <button class="theatre-btn primary" id="btn-start-timed">Start Timed Show</button>
+          <button class="theatre-btn time-attack-cta" id="btn-start-time-attack">Time Attack Challenge</button>
+          <button class="theatre-btn secondary" id="btn-start-relaxed">Start Relaxed Mode</button>
+        </div>
+        <div class="btn-row">
+          <button class="theatre-btn ghost" id="btn-open-playbill">Playbill (52 Acts)</button>
+          <button class="theatre-btn ghost" id="btn-open-lobby">Theatre Lobby</button>
+          <button class="theatre-btn ghost" id="btn-open-guestbook">Guestbook</button>
+          <button class="theatre-btn ghost" id="btn-open-story">Story Theatre</button>
+          <button class="theatre-btn ghost" id="btn-open-workshop">Puppet Workshop</button>
+          <button class="theatre-btn ghost" id="btn-open-composer">Orchestra Pit</button>
+          <button class="theatre-btn ghost" id="btn-open-wardrobe">Wardrobe</button>
+          <button class="theatre-btn ghost" id="btn-open-scenery">Backstage Designer</button>
+          <button class="theatre-btn ghost" id="btn-open-gallery">Keepsakes</button>
+          <button class="theatre-btn ghost" id="btn-open-leaderboard">Leaderboards</button>
+          <button class="theatre-btn ghost" id="btn-title-settings" title="Lighting Studio: Spotlight Gels, Vignette Framing &amp; Shadow Settings">Lighting &amp; Settings</button>
+          <button class="theatre-btn ghost" id="btn-title-quality" title="Toggle Graphics Quality (High / Ultra 8K)">Quality: Ultra 8K</button>
+        </div>
+        <div class="how-to-strip">
+          <div class="how-to-item"><strong>Drag Left / Right</strong>Rotate 3D wooden puppet</div>
+          <div class="how-to-item"><strong>Drag Up / Down</strong>Raise or lower spotlight</div>
+          <div class="how-to-item"><strong>Workshop &amp; Pit</strong>Craft puppets &amp; orchestral scores</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Story Mode Generator & Saved Tales Overlay -->
+    <div class="overlay-screen" id="screen-story">
+      <div class="theatre-plaque story-plaque">
+        <div class="ornament-line">Shadow Theatre Director</div>
+        <h2 class="title-heading" style="font-size: 26px; text-align: center; margin-bottom: 4px;">Story Theatre Studio</h2>
+
+        <div class="story-tabs">
+          <button class="chapter-tab selected" id="btn-story-tab-create">Script &amp; Record</button>
+          <button class="chapter-tab" id="btn-story-tab-puzzles">Shadow Puzzle Acts <span class="story-new-badge">5 Acts</span></button>
+          <button class="chapter-tab" id="btn-story-tab-saved">Story Playbill (Saved Tales)</button>
+        </div>
+
+        <!-- Tab 1: Create / Script -->
+        <div id="story-panel-create">
+          <div class="story-section">
+            <div class="tool-section-label">Performance Title &amp; Spotlight Gel</div>
+            <div class="story-form-row" style="justify-content: space-between;">
+              <input type="text" id="story-title-input" class="story-input" maxlength="48" placeholder="Name your shadow tale..." style="flex: 1; min-width: 190px;">
+              <div class="gel-bar" id="story-studio-gel-bar" style="padding: 4px 10px;">
+                <span class="gel-label">Gel</span>
+                <button class="gel-swatch selected" data-studio-gel="amber" title="Warm Amber" aria-label="Warm Amber"></button>
+                <button class="gel-swatch" data-studio-gel="tungsten" title="Classic Tungsten" aria-label="Classic Tungsten"></button>
+                <button class="gel-swatch" data-studio-gel="rose" title="Rose Quartz" aria-label="Rose Quartz"></button>
+                <button class="gel-swatch" data-studio-gel="indigo" title="Deep Indigo" aria-label="Deep Indigo"></button>
+                <button class="gel-swatch" data-studio-gel="emerald" title="Emerald Velvet" aria-label="Emerald Velvet"></button>
+                <button class="gel-swatch" data-studio-gel="cyan" title="Moonlight Cyan" aria-label="Moonlight Cyan"></button>
+                <button class="gel-swatch" data-studio-gel="crimson" title="Ruby Crimson" aria-label="Ruby Crimson"></button>
+                <button class="gel-swatch" data-studio-gel="amethyst" title="Amethyst Velvet" aria-label="Amethyst Velvet"></button>
+              </div>
+            </div>
+            <div class="tool-pill-row" id="story-template-row" style="margin-top: 7px;"></div>
+          </div>
+
+          <div class="story-section">
+            <div class="story-form-row" style="justify-content: space-between; margin-bottom: 6px;">
+              <div class="tool-section-label" style="margin-bottom: 0;">Puppet Cast (1–3 Puppets + Custom Workshop Creations)</div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button class="tool-pill" id="btn-story-open-workshop">Puppet Workshop</button>
+                <button class="tool-pill" id="btn-story-open-composer">Orchestra Pit</button>
+                <button class="tool-pill" id="btn-story-add-puppet">+ Add Puppet</button>
+              </div>
+            </div>
+            <div class="story-cast-list" id="story-cast-list"></div>
+          </div>
+
+          <div class="story-section">
+            <div class="story-form-row" style="justify-content: space-between; margin-bottom: 6px;">
+              <div class="tool-section-label" style="margin-bottom: 0;">Narration &amp; Dialogue Cues</div>
+              <button class="tool-pill" id="btn-story-add-cue">+ Add Beat</button>
+            </div>
+            <div class="story-cue-list" id="story-cue-list"></div>
+            <div class="story-form-row" style="margin-top: 8px; gap: 14px;">
+              <label class="story-toggle-label">
+                <input type="checkbox" id="story-chk-tts" checked>
+                Auto Voiceover (Text-to-Speech + Subtitles)
+              </label>
+              <label class="story-toggle-label">
+                <input type="checkbox" id="story-chk-mic">
+                Record Microphone Voiceover (when available)
+              </label>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 10px;">
+            <button class="theatre-btn primary" id="btn-story-record-live">Record Live on Stage</button>
+            <button class="theatre-btn secondary" id="btn-story-preview">Preview Performance</button>
+            <button class="theatre-btn ghost" id="btn-story-save-draft">Save Tale</button>
+            <button class="theatre-btn ghost" id="btn-story-share-draft">Share to Lobby</button>
+            <button class="theatre-btn ghost" id="btn-story-close">Return to Stage</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Challenging Shadow Puzzle Acts -->
+        <div id="story-panel-puzzles" style="display: none;">
+          <p class="chapter-desc" style="text-align: center; margin-bottom: 8px;">
+            Master 5 intricate multi-object shadow puzzle acts culminating in the Act V Grand Shadow Symphony finale with cascading spotlight cues.
+          </p>
+          <div class="story-custom-cast-bar">
+            <label for="story-puzzle-custom-select" style="font-weight: 600; color: #f4ca64;">Guest Workshop Puppet (Optional):</label>
+            <select id="story-puzzle-custom-select" class="composer-stinger-select" style="max-width: 240px;">
+              <option value="">Default Ensemble Cast</option>
+            </select>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button type="button" class="tool-pill" id="btn-story-puzzles-workshop">Puppet Workshop</button>
+              <button type="button" class="tool-pill" id="btn-story-puzzles-composer">Orchestra Pit</button>
+            </div>
+          </div>
+          <div class="story-puzzle-grid" id="story-puzzle-grid"></div>
+          <div class="btn-row">
+            <button class="theatre-btn primary" id="btn-story-puzzles-close">Return to Stage</button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Saved Tales (Story Playbill) -->
+        <div id="story-panel-saved" style="display: none;">
+          <p class="chapter-desc" style="text-align: center; margin-bottom: 8px;">
+            Select any saved shadow performance to watch on stage, or click Share to Lobby to screen your show in the Theatre Lobby!
+          </p>
+          <div class="saved-tales-list" id="story-saved-list"></div>
+          <div class="btn-row">
+            <button class="theatre-btn secondary" id="btn-story-new-tale">+ New Tale</button>
+            <button class="theatre-btn primary" id="btn-story-saved-close">Return to Stage</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Backstage Scene Designer Overlay -->
+    <div class="overlay-screen" id="screen-scenery">
+      <div class="theatre-plaque scenery-plaque">
+        <div class="ornament-line">Backstage Workshop</div>
+        <h2 class="title-heading" style="font-size: 26px; text-align: center; margin-bottom: 4px;">Scene Designer</h2>
+        <div class="scenery-layout">
+          <div>
+            <div class="scenery-canvas-wrap" id="scenery-canvas-wrap">
+              <canvas id="scenery-paint-canvas" width="540" height="330"></canvas>
+              <canvas id="scenery-overlay-canvas" width="540" height="330"></canvas>
+            </div>
+            <div class="scenery-tip" id="scenery-status-tip">
+              Paint custom backdrop scenery or stamp 3D paper cutouts. The dashed center stays bright so shadows remain crisp and fair.
+            </div>
+          </div>
+
+          <div class="scenery-tools-col">
+            <div>
+              <div class="tool-section-label">Tool</div>
+              <div class="tool-pill-row" id="scenery-tool-row">
+                <button class="tool-pill selected" data-tool="brush">Brush</button>
+                <button class="tool-pill" data-tool="eraser">Eraser</button>
+                <button class="tool-pill" data-tool="stamp">Paper Cutout</button>
+                <button class="tool-pill" data-tool="freehand">Freehand Cutout</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="tool-section-label">Brush Size / Cutout Scale</div>
+              <div class="tool-pill-row" id="scenery-size-row">
+                <button class="tool-pill" data-size="small">Fine</button>
+                <button class="tool-pill selected" data-size="medium">Medium</button>
+                <button class="tool-pill" data-size="large">Broad</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="tool-section-label">Theatrical Palette</div>
+              <div class="palette-row" id="scenery-palette-row"></div>
+            </div>
+
+            <div>
+              <div class="tool-section-label">Paper Cutout Shapes</div>
+              <div class="tool-pill-row" id="scenery-cutout-row"></div>
+              <div class="tool-pill-row" style="margin-top: 5px;">
+                <button class="tool-pill" id="btn-scenery-undo-cutout">Undo Cutout</button>
+                <button class="tool-pill" id="btn-scenery-clear-cutouts">Clear Cutouts</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="tool-section-label">Stage Presets</div>
+              <div class="tool-pill-row" id="scenery-preset-row"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top: 14px;">
+          <button class="theatre-btn ghost" id="btn-scenery-clear-all">Clear All</button>
+          <button class="theatre-btn primary" id="btn-scenery-close">Apply &amp; Return to Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Keepsake Photo Gallery Overlay -->
+    <div class="overlay-screen" id="screen-gallery">
+      <div class="theatre-plaque wide">
+        <div class="ornament-line">Theatre Souvenirs</div>
+        <h2 class="title-heading" style="font-size: 28px;">Keepsake Gallery</h2>
+        <p class="title-tagline" style="margin-bottom: 6px;">
+          Snapshots captured in Photo Mode (press P during any act to pause, orbit, filter, and snap).
+        </p>
+        <div class="gallery-grid" id="gallery-grid"></div>
+        <div class="btn-row">
+          <button class="theatre-btn primary" id="btn-gallery-close">Back to Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Playbill (Chapter & 52-Level Selector) Overlay -->
+    <div class="overlay-screen" id="screen-playbill">
+      <div class="theatre-plaque wide">
+        <div class="ornament-line">Theatre Playbill</div>
+        <h2 class="title-heading" style="font-size: 28px;">52 Acts &amp; Chapters</h2>
+        <div class="chapter-tabs" id="playbill-chapter-tabs"></div>
+        <div class="chapter-desc" id="playbill-chapter-desc"></div>
+        <div class="level-grid" id="playbill-level-grid"></div>
+        <div class="btn-row">
+          <button class="theatre-btn time-attack-cta" id="btn-playbill-time-attack">Time Attack Challenge</button>
+          <button class="theatre-btn secondary" id="btn-playbill-finale">Grand Finale: Dragon (Act 52)</button>
+          <button class="theatre-btn primary" id="btn-playbill-close">Return to Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Puppet Wardrobe (Dressing Room) Overlay -->
+    <div class="overlay-screen" id="screen-wardrobe">
+      <div class="theatre-plaque wardrobe-drawer">
+        <div class="ornament-line">Backstage Dressing Room</div>
+        <h2 class="title-heading" style="font-size: 26px; text-align: center;">Puppet Wardrobe</h2>
+        <p class="title-tagline" id="wardrobe-progress-label" style="text-align: center; margin-bottom: 10px;">
+          Dress your wire-and-rod puppets with unlockable theatrical hats, masks, capes &amp; collars (shadows stay 100% fair).
+        </p>
+        <div class="wardrobe-section-title">Theatrical Hats &amp; Masks</div>
+        <div class="wardrobe-grid" id="wardrobe-hat-grid"></div>
+        <div class="wardrobe-section-title">Puppet Costumes, Capes &amp; Collars</div>
+        <div class="wardrobe-grid" id="wardrobe-scarf-grid"></div>
+        <div class="wardrobe-section-title">Interactive Musical Stage Props</div>
+        <p class="scenery-tip" style="margin: -4px 0 8px;">
+          Place instruments on stage — tap them directly or sweep puppets past during shows &amp; Story Mode to play melodic notes.
+        </p>
+        <div class="wardrobe-grid" id="wardrobe-instrument-grid"></div>
+        <div class="wardrobe-section-title">Interactive Backstage Foley Props</div>
+        <p class="scenery-tip" style="margin: -4px 0 8px;">
+          Equip atmospheric Foley props on stage or tap Test Sound — click or brush past them during performances for procedural Foley effects.
+        </p>
+        <div class="wardrobe-grid" id="wardrobe-foley-grid"></div>
+        <div class="btn-row" style="margin-top: 16px;">
+          <button class="theatre-btn primary" id="btn-wardrobe-close">Back to Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Theatre Lobby & Marquee Poster Designer Overlay -->
+    <div class="overlay-screen" id="screen-lobby">
+      <div class="theatre-plaque lobby-plaque">
+        <div class="ornament-line">Grand Foyer &amp; Marquee</div>
+        <h2 class="title-heading" style="font-size: 26px; text-align: center; margin-bottom: 4px;">Theatre Lobby</h2>
+
+        <div class="story-tabs">
+          <button class="chapter-tab selected" id="btn-lobby-tab-wall">Lobby Walls &amp; Marquee</button>
+          <button class="chapter-tab" id="btn-lobby-tab-screenings">Community Screenings <span class="story-new-badge" id="lobby-screenings-count">3</span></button>
+          <button class="chapter-tab" id="btn-lobby-tab-designer">Marquee Poster Designer</button>
+        </div>
+
+        <!-- Tab 1: Lobby Walls & Illuminated Marquee -->
+        <div id="lobby-panel-wall">
+          <div class="lobby-marquee">
+            <div class="lobby-marquee-bulbs" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="lobby-marquee-kicker">NOW PLAYING ON THE GRAND STAGE</div>
+            <div class="lobby-marquee-title" id="lobby-marquee-title">The Moon Rabbit</div>
+            <div class="lobby-marquee-sub" id="lobby-marquee-sub">Act I · Woodland Fables in Golden Light</div>
+            <div class="lobby-marquee-bulbs bottom" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+
+          <div class="lobby-wall">
+            <div class="lobby-wall-grid" id="lobby-wall-grid"></div>
+          </div>
+
+          <div class="lobby-archive-bar">
+            <div class="story-form-row" style="justify-content: space-between; margin-bottom: 4px;">
+              <div class="tool-section-label" style="margin-bottom: 0;">Saved Custom Posters</div>
+              <button class="tool-pill selected" id="btn-lobby-new-poster">+ Design New Poster</button>
+            </div>
+            <div class="lobby-archive-strip" id="lobby-archive-strip"></div>
+          </div>
+
+          <div class="gb-lobby-banner">
+            <div class="gb-lobby-banner-text">
+              <div class="gb-lobby-banner-title">Community Screening Room</div>
+              <div class="gb-lobby-banner-sub" id="lobby-screening-teaser">Watch &amp; applaud shared shadow puppet shows right on the lobby projector screen!</div>
+            </div>
+            <button class="theatre-btn secondary" id="btn-lobby-open-screenings" style="padding: 8px 16px; font-size: 14px;">Watch Shows</button>
+          </div>
+
+          <div class="gb-lobby-banner">
+            <div class="gb-lobby-banner-text">
+              <div class="gb-lobby-banner-title">Theatre Guestbook Stand</div>
+              <div class="gb-lobby-banner-sub" id="lobby-guestbook-teaser">Read audience reviews or sign your pen name after seeing a show.</div>
+            </div>
+            <button class="theatre-btn secondary" id="btn-lobby-open-guestbook" style="padding: 8px 16px; font-size: 14px;">Open Guestbook</button>
+          </div>
+
+          <div class="btn-row" style="margin-top: 10px;">
+            <button class="theatre-btn primary" id="btn-lobby-close">Return to Stage</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Community Shadow Puppet Screenings -->
+        <div id="lobby-panel-screenings" style="display: none;">
+          <div class="screening-layout">
+            <div class="screening-projector-col">
+              <div class="screening-screen-frame">
+                <canvas id="lobby-screening-canvas" width="640" height="360"></canvas>
+              </div>
+              <div class="screening-now-bar">
+                <div>
+                  <div class="screening-now-title" id="screening-now-title">The Lantern Fox's Waltz</div>
+                  <div class="screening-now-meta" id="screening-now-meta">By Clara Moreau · 13.5s · AMBER</div>
+                </div>
+                <button class="tool-pill selected" id="btn-screening-applaud">👏 Applaud (<span id="screening-applause-count">42</span>)</button>
+              </div>
+              <div class="screening-controls">
+                <button class="theatre-btn secondary" id="btn-screening-play-pause" style="padding: 7px 14px; font-size: 13px;">Pause</button>
+                <button class="theatre-btn ghost" id="btn-screening-restart" style="padding: 7px 14px; font-size: 13px;">Restart</button>
+                <button class="theatre-btn ghost" id="btn-screening-tts" style="padding: 7px 14px; font-size: 13px;">Voice: On</button>
+                <button class="theatre-btn primary" id="btn-screening-stage" style="padding: 7px 14px; font-size: 13px;">Watch on 3D Stage</button>
+              </div>
+            </div>
+
+            <div class="screening-list-col">
+              <div class="story-form-row" style="justify-content: space-between; margin-bottom: 2px;">
+                <div class="tool-section-label" style="margin-bottom: 0;">Community Showbill</div>
+                <button class="tool-pill selected" id="btn-screening-record-own">+ Record &amp; Share</button>
+              </div>
+              <div class="screening-list" id="lobby-screening-list"></div>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 12px;">
+            <button class="theatre-btn ghost" id="btn-screening-back-wall">Lobby Walls</button>
+            <button class="theatre-btn primary" id="btn-screening-close">Return to Stage</button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Marquee Poster Designer -->
+        <div id="lobby-panel-designer" style="display: none;">
+          <div class="poster-designer-layout">
+            <div class="poster-preview-col">
+              <div class="poster-canvas-frame">
+                <div class="poster-canvas-wrap">
+                  <canvas id="poster-preview-canvas" width="640" height="880"></canvas>
+                </div>
+              </div>
+              <div class="tool-pill-row" style="justify-content: center;">
+                <button class="tool-pill selected" data-poster-tool="stamp">Stamp Motif</button>
+                <button class="tool-pill" data-poster-tool="brush">Gold Brush</button>
+                <button class="tool-pill" id="btn-poster-undo-stamp">Undo Stamp</button>
+                <button class="tool-pill" id="btn-poster-clear-paint">Clear Paint</button>
+              </div>
+              <div class="scenery-tip" id="poster-designer-tip" style="text-align: center; margin-top: 0;">
+                Click the poster to stamp theatre motifs, or switch to Gold Brush to paint custom flourishes.
+              </div>
+            </div>
+
+            <div class="poster-tools-col">
+              <div class="story-section" style="margin-bottom: 0;">
+                <div class="tool-section-label">Show Title &amp; Subtitle</div>
+                <div class="poster-field-grid">
+                  <input type="text" id="poster-title-input" class="story-input" maxlength="44" placeholder="Show title...">
+                  <input type="text" id="poster-subtitle-input" class="story-input" maxlength="68" placeholder="Subtitle / billing...">
+                </div>
+              </div>
+
+              <div class="story-section" style="margin-bottom: 0;">
+                <div class="tool-section-label">Poster Frame Template</div>
+                <div class="tool-pill-row" id="poster-template-row"></div>
+              </div>
+
+              <div class="story-section" style="margin-bottom: 0;">
+                <div class="tool-section-label">Backdrop Gradient</div>
+                <div class="palette-row" id="poster-bg-row"></div>
+              </div>
+
+              <div class="story-section" style="margin-bottom: 0;">
+                <div class="tool-section-label">Centerpiece Silhouette or Keepsake</div>
+                <div class="tool-pill-row" id="poster-silhouette-row"></div>
+                <div id="poster-keepsake-wrap" style="margin-top: 6px; display: none;">
+                  <div class="tool-section-label" style="margin-bottom: 3px;">Or Stamp a Captured Keepsake</div>
+                  <div class="tool-pill-row" id="poster-keepsake-row"></div>
+                </div>
+              </div>
+
+              <div class="story-section" style="margin-bottom: 0;">
+                <div class="tool-section-label">Stage Accents</div>
+                <div class="story-form-row" style="gap: 12px;">
+                  <label class="story-toggle-label"><input type="checkbox" id="poster-chk-curtains" checked> Velvet Curtains</label>
+                  <label class="story-toggle-label"><input type="checkbox" id="poster-chk-spotlights" checked> Spotlights</label>
+                  <label class="story-toggle-label"><input type="checkbox" id="poster-chk-stars" checked> Starfield</label>
+                </div>
+              </div>
+
+              <div class="story-section" style="margin-bottom: 0;">
+                <div class="tool-section-label">Motif Stamps &amp; Ink Color</div>
+                <div class="tool-pill-row" id="poster-motif-row" style="margin-bottom: 6px;"></div>
+                <div class="palette-row" id="poster-stamp-color-row"></div>
+              </div>
+
+              <div class="story-section" style="margin-bottom: 0;">
+                <div class="tool-section-label">Hang on Lobby Wall Frame</div>
+                <div class="story-form-row">
+                  <select id="poster-slot-select" class="story-select">
+                    <option value="0">Frame I (Featured Marquee)</option>
+                    <option value="1">Frame II (Left Gallery)</option>
+                    <option value="2">Frame III (Right Gallery)</option>
+                    <option value="3">Frame IV (Box Office)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 12px;">
+            <button class="theatre-btn primary" id="btn-poster-save-hang">Save &amp; Hang in Lobby</button>
+            <button class="theatre-btn secondary" id="btn-poster-save-only">Save to Archive</button>
+            <button class="theatre-btn ghost" id="btn-poster-back-wall">Back to Lobby Walls</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Poster Inspect Lightbox -->
+    <div id="lobby-inspect-box">
+      <div class="lobby-inspect-inner">
+        <div class="lobby-inspect-frame">
+          <img id="lobby-inspect-img" src="" alt="Framed show poster">
+        </div>
+        <div class="btn-row">
+          <button class="theatre-btn secondary" id="btn-inspect-edit">Edit in Designer</button>
+          <button class="theatre-btn ghost" id="btn-inspect-download">Save PNG</button>
+          <button class="theatre-btn primary" id="btn-inspect-close">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vintage Theatre Guestbook Overlay -->
+    <div class="overlay-screen" id="screen-guestbook">
+      <div class="theatre-plaque guestbook-plaque">
+        <div class="ornament-line">Grand Foyer Ledger</div>
+        <h2 class="title-heading" style="font-size: 27px; text-align: center; margin-bottom: 2px;">Theatre Guestbook</h2>
+        <p class="title-tagline" style="margin-bottom: 6px;">
+          Browse audience reviews from past performances or dip the quill to sign your pen name after a show.
+        </p>
+
+        <div class="guestbook-book">
+          <!-- Left Page: Audience Reviews -->
+          <div class="guestbook-page guestbook-page-left">
+            <div class="gb-page-head">
+              <div class="gb-page-title">Audience Reviews</div>
+              <div class="gb-summary-badge" id="gb-summary-badge">★ 4.8 · 5 Signatures</div>
+            </div>
+            <div class="gb-entries-list" id="gb-entries-list"></div>
+            <div class="gb-pagination">
+              <button class="gb-page-btn" id="btn-gb-prev" type="button">‹ Prev Page</button>
+              <span class="gb-page-indicator" id="gb-page-indicator">Page 1 of 2</span>
+              <button class="gb-page-btn" id="btn-gb-next" type="button">Next Page ›</button>
+            </div>
+          </div>
+
+          <!-- Right Page: Sign the Ledger -->
+          <div class="guestbook-page guestbook-page-right">
+            <div class="gb-page-head">
+              <div class="gb-page-title">Sign the Ledger</div>
+              <span class="gb-page-indicator">Pen Name Only</span>
+            </div>
+
+            <div class="gb-field">
+              <label class="gb-label" for="gb-pen-name">
+                <span>Arcade / Pen Name</span>
+                <span style="font-weight: 400; text-transform: none; opacity: 0.78;">No personal info</span>
+              </label>
+              <input type="text" id="gb-pen-name" class="gb-input" maxlength="24" placeholder="e.g. VelvetOwl or Maestro">
+            </div>
+
+            <div class="gb-field">
+              <span class="gb-label">Star Rating</span>
+              <div class="gb-star-picker" id="gb-star-picker" role="radiogroup" aria-label="Star rating">
+                <button type="button" class="gb-star-btn lit" data-star="1" aria-label="1 star">★</button>
+                <button type="button" class="gb-star-btn lit" data-star="2" aria-label="2 stars">★</button>
+                <button type="button" class="gb-star-btn lit" data-star="3" aria-label="3 stars">★</button>
+                <button type="button" class="gb-star-btn lit" data-star="4" aria-label="4 stars">★</button>
+                <button type="button" class="gb-star-btn lit" data-star="5" aria-label="5 stars">★</button>
+                <span class="gb-rating-caption" id="gb-rating-caption">5/5 · Standing Ovation!</span>
+              </div>
+            </div>
+
+            <div class="gb-field">
+              <span class="gb-label">Quick Reaction</span>
+              <div class="gb-reaction-row" id="gb-reaction-row">
+                <button type="button" class="gb-reaction-pill selected" data-reaction="standing_ovation">Standing Ovation</button>
+                <button type="button" class="gb-reaction-pill" data-reaction="mesmerizing_shadows">Mesmerizing Shadows</button>
+                <button type="button" class="gb-reaction-pill" data-reaction="foley_magic">Loved the Foley SFX</button>
+                <button type="button" class="gb-reaction-pill" data-reaction="encore_please">Encore Please!</button>
+                <button type="button" class="gb-reaction-pill" data-reaction="paper_wonder">Pure Paper Magic</button>
+              </div>
+            </div>
+
+            <div class="gb-field">
+              <span class="gb-label">
+                <span>Collector Seal</span>
+                <span id="gb-stamp-selected-name" style="font-weight: 400; text-transform: none; opacity: 0.85;">Golden Dragon Seal</span>
+              </span>
+              <div class="gb-stamp-picker" id="gb-stamp-picker" role="radiogroup" aria-label="Collector stamp or theatrical seal"></div>
+            </div>
+
+            <div class="gb-field">
+              <label class="gb-label" for="gb-review-input">
+                <span>Your Review</span>
+                <span id="gb-char-count" style="font-family: 'Space Mono', monospace; font-weight: 400;">0/180</span>
+              </label>
+              <textarea id="gb-review-input" class="gb-textarea" maxlength="180" placeholder="Share a favorite moment from tonight's shadow performance..."></textarea>
+            </div>
+
+            <button type="button" class="theatre-btn primary" id="btn-gb-submit" style="width: 100%; padding: 10px 14px; font-size: 15px;">Sign &amp; Seal Entry</button>
+            <div class="gb-status-msg" id="gb-status-msg"></div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="theatre-btn secondary" id="btn-gb-to-lobby">Theatre Lobby</button>
+          <button class="theatre-btn primary" id="btn-gb-close">Return to Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Leaderboard Overlay -->
+    <div class="overlay-screen" id="screen-leaderboard">
+      <div class="theatre-plaque">
+        <div class="ornament-line">Grand Playbill Rankings</div>
+        <h2 class="title-heading" id="lb-heading" style="font-size: 28px;">Time Attack Leaderboard</h2>
+        <div class="story-tabs" style="margin: 8px 0 6px;">
+          <button class="chapter-tab selected" id="btn-lb-tab-ta" type="button">Time Attack Challenge</button>
+          <button class="chapter-tab" id="btn-lb-tab-timed" type="button">Timed Show Fastest</button>
+        </div>
+        <p class="title-tagline" id="lb-subtitle" style="margin-bottom: 6px;">Top global theatre scores across the 5-Act Time Attack Challenge.</p>
+        <table class="lb-table">
+          <thead id="lb-thead">
+            <tr>
+              <th>#</th>
+              <th>Puppeteer</th>
+              <th>Score</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="lb-tbody"></tbody>
+        </table>
+        <div class="btn-row">
+          <button class="theatre-btn time-attack-cta" id="btn-lb-play-ta">Play Time Attack</button>
+          <button class="theatre-btn primary" id="btn-lb-close">Back to Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Game Over Overlay -->
+    <div class="overlay-screen" id="screen-end">
+      <div class="theatre-plaque">
+        <div class="ornament-line" id="end-kicker">Curtain Call</div>
+        <h2 class="title-heading" id="end-title" style="font-size: 32px;">Standing Ovation!</h2>
+        <div class="stat-summary" id="end-stat">48,210 ms</div>
+        <p class="title-tagline" id="end-desc" style="margin-bottom: 12px;">
+          Every shadow sang in golden harmony.
+        </p>
+
+        <div id="end-initials-wrap" style="display: none;">
+          <div class="initials-form">
+            <input type="text" id="input-initials" class="initials-input" maxlength="6" placeholder="PLYR" value="ART" aria-label="Puppeteer initials">
+            <button class="theatre-btn primary" id="btn-save-score" style="padding: 9px 16px; font-size: 15px;">Submit Score</button>
+          </div>
+        </div>
+
+        <table class="lb-table" id="end-lb-table" style="display: none;">
+          <thead id="end-lb-thead">
+            <tr>
+              <th>#</th>
+              <th>Puppeteer</th>
+              <th>Total Time (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="end-lb-tbody"></tbody>
+        </table>
+
+        <div class="btn-row" style="margin-top: 14px;">
+          <button class="theatre-btn time-attack-cta" id="btn-end-reward-time" style="display: none;">Watch Ad: +25s Encore</button>
+          <button class="theatre-btn primary" id="btn-retry">Encore (Play Again)</button>
+          <button class="theatre-btn secondary" id="btn-end-photo" style="display: none;">Photo &amp; Postcard</button>
+          <button class="theatre-btn secondary" id="btn-end-guestbook">Sign Guestbook</button>
+          <button class="theatre-btn ghost" id="btn-end-menu">Main Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Puppet Designer Workshop Modal -->
+    <div class="overlay-screen" id="screen-workshop">
+      <div class="theatre-plaque workshop-plaque">
+        <div class="ornament-line">Backstage Puppeteer's Bench</div>
+        <h2 class="title-heading" style="font-size: 26px; text-align: center; margin-bottom: 4px;">Puppet Workshop</h2>
+
+        <div class="workshop-layout">
+          <!-- Left Column: Live 3D Shadow Preview + Saved Custom Puppets -->
+          <div class="workshop-preview-col">
+            <div class="workshop-stage-frame">
+              <canvas id="workshop-preview-canvas" width="520" height="320"></canvas>
+              <div class="workshop-preview-tip">Drag ↔ Rotate 3D Puppet · Drag ↕ Spotlight</div>
+            </div>
+
+            <div class="workshop-preview-controls">
+              <label for="workshop-rot-slider">Angle</label>
+              <input type="range" id="workshop-rot-slider" class="settings-slider" min="0" max="360" step="1" value="14">
+              <span class="settings-readout" id="workshop-rot-val">14°</span>
+              <button type="button" class="tool-pill" id="btn-workshop-spin">Auto-Spin</button>
+            </div>
+
+            <div class="workshop-box">
+              <div class="tool-section-label" style="margin-bottom: 0;">Starter Blueprints</div>
+              <div class="tool-pill-row" id="workshop-preset-row"></div>
+            </div>
+
+            <div class="workshop-saved-shelf">
+              <div class="story-form-row" style="justify-content: space-between;">
+                <div class="tool-section-label" style="margin-bottom: 0;">Saved Custom Puppets</div>
+                <span class="settings-readout" id="workshop-saved-count">1 Saved</span>
+              </div>
+              <div class="workshop-saved-list" id="workshop-saved-list"></div>
+            </div>
+          </div>
+
+          <!-- Right Column: Name, Add Parts, Connected Parts & Joint/Transform Inspector -->
+          <div class="workshop-editor-col">
+            <div class="workshop-box">
+              <div class="tool-section-label" style="margin-bottom: 0;">Puppet Name &amp; Actions</div>
+              <div class="story-form-row">
+                <input type="text" id="workshop-name-input" class="story-input" maxlength="32" placeholder="Name your shadow puppet..." style="flex: 1; min-width: 150px;">
+                <button type="button" class="theatre-btn primary" id="btn-workshop-save" style="padding: 8px 14px; font-size: 13px;">Save Puppet</button>
+                <button type="button" class="theatre-btn secondary" id="btn-workshop-stage-preview" style="padding: 8px 13px; font-size: 13px;">Main Stage</button>
+              </div>
+              <div class="workshop-status-msg" id="workshop-status-msg"></div>
+            </div>
+
+            <div class="workshop-box">
+              <div class="story-form-row" style="justify-content: space-between;">
+                <div class="tool-section-label" style="margin-bottom: 0;">Add Wooden &amp; Paper Parts</div>
+                <button type="button" class="tool-pill" id="btn-workshop-clear">Clear Parts</button>
+              </div>
+              <div class="workshop-part-palette" id="workshop-part-palette"></div>
+            </div>
+
+            <div class="workshop-box">
+              <div class="story-form-row" style="justify-content: space-between;">
+                <div class="tool-section-label" style="margin-bottom: 0;">Connected Parts &amp; Joints</div>
+                <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                  <button type="button" class="tool-pill" id="btn-workshop-duplicate">Duplicate</button>
+                  <button type="button" class="tool-pill" id="btn-workshop-mirror">Mirror Part</button>
+                  <button type="button" class="tool-pill" id="btn-workshop-remove-part">Remove</button>
+                </div>
+              </div>
+              <div class="workshop-parts-strip" id="workshop-parts-strip"></div>
+
+              <div id="workshop-inspector">
+                <div class="tool-section-label" style="margin-top: 2px;">Snap to Wooden Joint</div>
+                <div class="tool-pill-row" id="workshop-joint-row" style="margin-bottom: 7px;"></div>
+
+                <div class="tool-section-label">Material</div>
+                <div class="tool-pill-row" id="workshop-mat-row" style="margin-bottom: 8px;">
+                  <button type="button" class="tool-pill" data-wmat="wood">Warm Wood</button>
+                  <button type="button" class="tool-pill" data-wmat="darkWood">Dark Wood</button>
+                  <button type="button" class="tool-pill" data-wmat="paper">Cut Paper</button>
+                  <button type="button" class="tool-pill" data-wmat="brass">Antique Brass</button>
+                </div>
+
+                <div class="workshop-inspector-grid">
+                  <div class="workshop-slider-field">
+                    <div class="workshop-slider-head"><span>Horizontal (X)</span><span id="wval-u">0.00</span></div>
+                    <input type="range" id="wslider-u" class="settings-slider" min="-80" max="80" step="1" value="0">
+                  </div>
+                  <div class="workshop-slider-field">
+                    <div class="workshop-slider-head"><span>Vertical (Y)</span><span id="wval-v">0.00</span></div>
+                    <input type="range" id="wslider-v" class="settings-slider" min="-80" max="80" step="1" value="0">
+                  </div>
+                  <div class="workshop-slider-field">
+                    <div class="workshop-slider-head"><span>Width</span><span id="wval-sx">0.30</span></div>
+                    <input type="range" id="wslider-sx" class="settings-slider" min="8" max="90" step="1" value="30">
+                  </div>
+                  <div class="workshop-slider-field">
+                    <div class="workshop-slider-head"><span>Height</span><span id="wval-sy">0.30</span></div>
+                    <input type="range" id="wslider-sy" class="settings-slider" min="8" max="90" step="1" value="30">
+                  </div>
+                  <div class="workshop-slider-field">
+                    <div class="workshop-slider-head"><span>Rotation</span><span id="wval-rot">0°</span></div>
+                    <input type="range" id="wslider-rot" class="settings-slider" min="-180" max="180" step="1" value="0">
+                  </div>
+                  <div class="workshop-slider-field">
+                    <div class="workshop-slider-head"><span>3D Depth (Z)</span><span id="wval-dz">0.00</span></div>
+                    <input type="range" id="wslider-dz" class="settings-slider" min="-26" max="26" step="1" value="0">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top: 12px;">
+          <button type="button" class="theatre-btn primary" id="btn-workshop-cast-act5">Perform in Act V Finale</button>
+          <button type="button" class="theatre-btn secondary" id="btn-workshop-use-story">Use in Story Studio</button>
+          <button type="button" class="theatre-btn ghost" id="btn-workshop-close">Return to Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Orchestra Pit: Musical Composition Studio Modal -->
+    <div class="overlay-screen" id="screen-composer">
+      <div class="theatre-plaque composer-plaque">
+        <div class="ornament-line">Orchestra Pit · Musical Composition Studio</div>
+        <h2 class="title-heading" style="font-size: 26px; text-align: center; margin-bottom: 4px;">Orchestra Pit</h2>
+        <p class="chapter-desc" style="text-align: center; margin-bottom: 10px;">
+          Arrange custom 5-part orchestral themes and configure dynamic Web Audio stingers for your shadow shows. Click any beat cell to cycle pitch; right-click to clear.
+        </p>
+
+        <div class="composer-top-controls">
+          <input type="text" id="composer-name-input" class="story-input" maxlength="36" placeholder="Name your orchestral score..." style="flex: 1; min-width: 180px;">
+          <div class="tool-pill-row" id="composer-preset-row"></div>
+        </div>
+
+        <div class="composer-transport-bar">
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="theatre-btn primary" id="btn-composer-play" style="padding: 7px 14px; font-size: 13px;">Play Preview</button>
+            <button type="button" class="theatre-btn secondary" id="btn-composer-save" style="padding: 7px 14px; font-size: 13px;">Save Score</button>
+            <button type="button" class="theatre-btn ghost" id="btn-composer-activate" style="padding: 7px 14px; font-size: 13px;">Use for Shows</button>
+          </div>
+
+          <div class="composer-bpm-wrap">
+            <label for="composer-bpm-slider">Tempo</label>
+            <input type="range" id="composer-bpm-slider" class="settings-slider" min="64" max="144" step="2" value="96">
+            <span class="settings-readout" id="composer-bpm-val">96 BPM</span>
+          </div>
+
+          <div class="composer-bpm-wrap">
+            <label for="composer-scale-select">Key / Mood</label>
+            <select id="composer-scale-select" class="composer-stinger-select">
+              <option value="d_major">Royal D Major (Warm)</option>
+              <option value="a_minor">Moonlit A Minor (Mysterious)</option>
+              <option value="g_lydian">Starlight G Lydian (Grand)</option>
+              <option value="c_pentatonic">Storybook C Major (Cozy)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="workshop-status-msg" id="composer-status-msg" style="margin-bottom: 8px; text-align: center;"></div>
+
+        <!-- 5-Track x 16-Step Orchestral Sequencer Grid -->
+        <div class="composer-grid-wrap">
+          <div class="composer-step-header" id="composer-step-header"></div>
+          <div id="composer-tracks-container"></div>
+        </div>
+
+        <!-- Dynamic Stingers Configuration -->
+        <div class="tool-section-label" style="margin-bottom: 6px;">Dynamic In-Game Stingers (Live Web Audio Synthesis)</div>
+        <div class="composer-stingers-grid">
+          <div class="composer-stinger-card">
+            <div class="composer-stinger-title">Approaching 90% Swell</div>
+            <div class="composer-stinger-row">
+              <select id="stinger-approach" class="composer-stinger-select"></select>
+              <button type="button" class="tool-pill" data-test-stinger="approachSwell">Test</button>
+            </div>
+          </div>
+          <div class="composer-stinger-card">
+            <div class="composer-stinger-title">Lock-In Fanfare</div>
+            <div class="composer-stinger-row">
+              <select id="stinger-lock" class="composer-stinger-select"></select>
+              <button type="button" class="tool-pill" data-test-stinger="lockFanfare">Test</button>
+            </div>
+          </div>
+          <div class="composer-stinger-card">
+            <div class="composer-stinger-title">Curtain Rise Flourish</div>
+            <div class="composer-stinger-row">
+              <select id="stinger-curtain" class="composer-stinger-select"></select>
+              <button type="button" class="tool-pill" data-test-stinger="curtainRise">Test</button>
+            </div>
+          </div>
+          <div class="composer-stinger-card">
+            <div class="composer-stinger-title">Act V / Finale Chord</div>
+            <div class="composer-stinger-row">
+              <select id="stinger-finale" class="composer-stinger-select"></select>
+              <button type="button" class="tool-pill" data-test-stinger="finaleChord">Test</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Saved Orchestral Scores -->
+        <div class="story-form-row" style="justify-content: space-between; margin-bottom: 6px;">
+          <div class="tool-section-label" style="margin-bottom: 0;">Saved Orchestral Scores</div>
+          <button type="button" class="tool-pill" id="btn-composer-house-bgm">Use Classic House Orchestra</button>
+        </div>
+        <div class="composer-saved-list" id="composer-saved-list"></div>
+
+        <div class="btn-row" style="margin-top: 12px;">
+          <button type="button" class="theatre-btn ghost" id="btn-composer-close">Return to Stage</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Story Mode Act 5 Finale: Curtain Call Celebration Overlay -->
+    <div class="overlay-screen" id="screen-curtain-call">
+      <div class="theatre-plaque curtain-call-plaque">
+        <div class="ornament-line">Standing Ovation · Story Mode Finale</div>
+        <h2 class="title-heading" style="font-size: 30px; margin-bottom: 6px;">Grand Curtain Call!</h2>
+        <p class="title-tagline" id="curtain-call-subtitle" style="margin-bottom: 10px;">
+          You conducted The Grand Shadow Symphony beneath cascading theatrical spotlights to thunderous applause!
+        </p>
+        <div class="curtain-call-stats">
+          <div class="curtain-call-stat">
+            <div class="curtain-call-stat-label">Finale Time</div>
+            <div class="curtain-call-stat-val" id="curtain-call-time">0.0s</div>
+          </div>
+          <div class="curtain-call-stat">
+            <div class="curtain-call-stat-label">Ensemble</div>
+            <div class="curtain-call-stat-val" id="curtain-call-ensemble">3 Puppets</div>
+          </div>
+          <div class="curtain-call-stat">
+            <div class="curtain-call-stat-label">Score Theme</div>
+            <div class="curtain-call-stat-val" id="curtain-call-score" style="font-size: 13px;">House Orchestra</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="theatre-btn primary" id="btn-curtain-call-replay">Encore Finale</button>
+          <button type="button" class="theatre-btn secondary" id="btn-curtain-call-photo">Snap Keepsake Photo</button>
+          <button type="button" class="theatre-btn ghost" id="btn-curtain-call-composer">Orchestra Pit</button>
+          <button type="button" class="theatre-btn ghost" id="btn-curtain-call-story">Story Studio</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Main-Stage Custom Puppet Preview Bar -->
+    <div id="workshop-stage-bar" role="region" aria-label="Custom Puppet Stage Preview">
+      <span class="workshop-stage-title" id="workshop-stage-name">Custom Puppet</span>
+      <button type="button" class="icon-btn active" id="btn-workshop-back-edit">Back to Workshop</button>
+      <button type="button" class="icon-btn" id="btn-workshop-exit-preview">Exit Preview</button>
+    </div>
+
+    <!-- Floating Lighting Studio & Theatre Settings Drawer (top-level so it layers above Title & HUD) -->
+    <div id="settings-drawer" role="dialog" aria-label="Lighting Studio &amp; Stage Settings">
+      <div class="settings-head">
+        <div class="settings-title">Lighting Studio &amp; Settings</div>
+        <button type="button" class="settings-close-btn" id="btn-settings-close" aria-label="Close settings">×</button>
+      </div>
+
+      <!-- Colored Theatrical Spotlight Gels -->
+      <div class="settings-group">
+        <div class="settings-label-row">
+          <span>Theatrical Spotlight Gels</span>
+          <span class="settings-readout" id="settings-gel-val">Warm Amber</span>
+        </div>
+        <div class="settings-gel-grid" id="settings-gel-grid" role="group" aria-label="Theatrical spotlight gel filters">
+          <button type="button" class="settings-gel-btn selected" data-settings-gel="amber">
+            <span class="settings-gel-chip" style="background: radial-gradient(circle at 35% 35%, #fff0b8, #e69524); color: #ffcf66;"></span>
+            <span>Warm Amber</span>
+          </button>
+          <button type="button" class="settings-gel-btn" data-settings-gel="tungsten">
+            <span class="settings-gel-chip" style="background: radial-gradient(circle at 35% 35%, #fffdf2, #e8c488); color: #ffe8b8;"></span>
+            <span>Classic Tungsten</span>
+          </button>
+          <button type="button" class="settings-gel-btn" data-settings-gel="rose">
+            <span class="settings-gel-chip" style="background: radial-gradient(circle at 35% 35%, #ffe0ec, #e0528c); color: #ff8cb8;"></span>
+            <span>Rose Quartz</span>
+          </button>
+          <button type="button" class="settings-gel-btn" data-settings-gel="indigo">
+            <span class="settings-gel-chip" style="background: radial-gradient(circle at 35% 35%, #c8cdff, #3e3ed6); color: #7e86ff;"></span>
+            <span>Deep Indigo</span>
+          </button>
+          <button type="button" class="settings-gel-btn" data-settings-gel="emerald">
+            <span class="settings-gel-chip" style="background: radial-gradient(circle at 35% 35%, #a6ffd0, #169c5b); color: #47eb99;"></span>
+            <span>Emerald Velvet</span>
+          </button>
+          <button type="button" class="settings-gel-btn" data-settings-gel="cyan">
+            <span class="settings-gel-chip" style="background: radial-gradient(circle at 35% 35%, #d6fbff, #1aa8cc); color: #6aeaff;"></span>
+            <span>Moonlight Cyan</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Vintage Vignette Framing -->
+      <div class="settings-group">
+        <div class="settings-label-row">
+          <span>Vintage Vignette Framing</span>
+          <span class="settings-readout" id="settings-vignette-val">None</span>
+        </div>
+        <div class="settings-vignette-grid" id="settings-vignette-grid" role="group" aria-label="Vintage vignette framing options">
+          <button type="button" class="settings-vignette-btn selected span-2" data-vignette="none">None (Open Stage)</button>
+          <button type="button" class="settings-vignette-btn" data-vignette="sepia_oval">Soft Sepia Oval</button>
+          <button type="button" class="settings-vignette-btn" data-vignette="victorian_keyhole">Victorian Keyhole</button>
+          <button type="button" class="settings-vignette-btn" data-vignette="ornate_arch">Ornate Arch</button>
+          <button type="button" class="settings-vignette-btn" data-vignette="film_gate">Film Gate</button>
+        </div>
+      </div>
+
+      <!-- Shadow Softness & Penumbra -->
+      <div class="settings-group">
+        <div class="settings-label-row">
+          <label for="slider-shadow-softness">Shadow Softness &amp; Penumbra</label>
+          <span class="settings-readout" id="shadow-softness-val">45% · Balanced</span>
+        </div>
+        <input type="range" id="slider-shadow-softness" class="settings-slider" min="0" max="100" step="1" value="45" aria-label="Shadow softness and penumbra diffusion">
+        <div class="settings-presets" id="shadow-softness-presets">
+          <button type="button" class="settings-preset-btn" data-softness="10">Crisp</button>
+          <button type="button" class="settings-preset-btn selected" data-softness="45">Balanced</button>
+          <button type="button" class="settings-preset-btn" data-softness="72">Soft</button>
+          <button type="button" class="settings-preset-btn" data-softness="96">Dreamy</button>
+        </div>
+        <div class="settings-subhint">
+          Preview theatrical gels, vintage framing, and shadow penumbra live on stage.
+        </div>
+      </div>
+      <div class="settings-toggles">
+        <button type="button" class="icon-btn active" id="btn-settings-quality">Ultra 8K</button>
+        <button type="button" class="icon-btn active" id="btn-settings-guide">Guide: On</button>
+        <button type="button" class="icon-btn active" id="btn-settings-mute">Sound</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
