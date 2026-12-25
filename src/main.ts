@@ -38,6 +38,7 @@ import {
   loadSettings,
   loadStoryPerformances,
   loadTimeAttackLeaderboard,
+  recordBestTimeAttackScore,
   registerProgressAutoSave,
   saveCommunityStories,
   saveCustomPuppets,
@@ -3386,7 +3387,9 @@ class SilhouetteSymphonyGame {
       );
       this.timeAttackScore += earned;
       this.ui.updateTimeAttackScore(this.timeAttackScore);
-      void submitHighScore(this.timeAttackScore);
+      void recordBestTimeAttackScore(this.timeAttackScore).then((best) =>
+        submitHighScore(best)
+      );
     }
 
     // Update persistent campaign progression & detect newly unlocked hats/scarves
@@ -3560,7 +3563,9 @@ class SilhouetteSymphonyGame {
         this.stage.setSpotlightUrgency(0);
         this.audio.playCurtainTransition();
         this.stage.animateCurtains(0.32, 0.95);
-        void submitHighScore(this.timeAttackScore);
+        void recordBestTimeAttackScore(this.timeAttackScore).then((best) =>
+          submitHighScore(best)
+        );
         const taLb = await loadTimeAttackLeaderboard();
         this.ui.showEndScreen({
           victory: true,
@@ -3620,7 +3625,9 @@ class SilhouetteSymphonyGame {
     this.audio.playCurtainTransition();
     this.stage.animateCurtains(0.05, 1.0);
     if (this.mode === 'time_attack' && this.timeAttackScore > 0) {
-      void submitHighScore(this.timeAttackScore);
+      void recordBestTimeAttackScore(this.timeAttackScore).then((best) =>
+        submitHighScore(best)
+      );
     }
     const cfg = this.getActiveLevelConfig();
     const taLb = this.mode === 'time_attack' ? await loadTimeAttackLeaderboard() : [];

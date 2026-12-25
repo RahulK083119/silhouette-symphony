@@ -63,6 +63,7 @@ import {
 
 const LEADERBOARD_KEY = 'silhouette_symphony_leaderboard_v1';
 const TIME_ATTACK_LB_KEY = 'silhouette_symphony_time_attack_lb_v1';
+const BEST_TIME_ATTACK_SCORE_KEY = 'silhouette_symphony_best_ta_score_v1';
 const SETTINGS_KEY = 'silhouette_symphony_settings_v1';
 const PROGRESS_KEY = 'silhouette_symphony_progress_v1';
 const SCENERY_KEY = 'silhouette_symphony_scenery_v1';
@@ -421,6 +422,22 @@ export async function loadTimeAttackLeaderboard(): Promise<TimeAttackLeaderboard
   }
   valid.sort((a, b) => b.score - a.score || a.totalTimeMs - b.totalTimeMs);
   return valid.slice(0, 10);
+}
+
+export async function loadBestTimeAttackScore(): Promise<number> {
+  const raw = await storageGet<unknown>(BEST_TIME_ATTACK_SCORE_KEY, 0);
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+}
+
+export async function recordBestTimeAttackScore(score: number): Promise<number> {
+  const intScore = Math.max(0, Math.round(score));
+  const prev = await loadBestTimeAttackScore();
+  const best = Math.max(prev, intScore);
+  if (best > prev) {
+    safeLocalSet(BEST_TIME_ATTACK_SCORE_KEY, best);
+    await storageSet(BEST_TIME_ATTACK_SCORE_KEY, best);
+  }
+  return best;
 }
 
 export async function saveTimeAttackLeaderboardEntry(

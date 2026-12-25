@@ -1,4 +1,5 @@
 import { PhotoFilterId, PhotoFrameId } from './types';
+import { isInPlayablesEnv } from './ytPlayables';
 
 export interface PhotoFilterMeta {
   id: PhotoFilterId;
@@ -525,23 +526,25 @@ export async function exportShareablePostcard(
   triggerPngDownload(fullDataUrl, filename);
 
   let copiedToClipboard = false;
-  try {
-    if (
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard &&
-      typeof navigator.clipboard.write === 'function' &&
-      typeof ClipboardItem !== 'undefined'
-    ) {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), 'image/png')
-      );
-      if (blob) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        copiedToClipboard = true;
+  if (!isInPlayablesEnv()) {
+    try {
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.write === 'function' &&
+        typeof ClipboardItem !== 'undefined'
+      ) {
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), 'image/png')
+        );
+        if (blob) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          copiedToClipboard = true;
+        }
       }
+    } catch {
+      // Clipboard write may be blocked in sandboxed iframes — PNG download already succeeded
     }
-  } catch {
-    // Clipboard write may be blocked in sandboxed iframes — PNG download already succeeded
   }
 
   return { fullDataUrl, thumbDataUrl, copiedToClipboard };
