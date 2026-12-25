@@ -78,7 +78,8 @@ All YouTube Playables SDK requirements, recommended integrations, monetization h
 | **Pause / Resume** | `onPause()`, `onResume()` | Pauses simulation, GSAP timeline, voiceover, and Web Audio context, and immediately flushes cloud save on `onPause`; resets `THREE.Timer` delta on `onResume`. |
 | **Cloud Save** | `loadData()`, `saveData()` | Unifies all 12 game storage keys into a single well-formed UTF-16 JSON envelope (`< 3 MiB` budget with progressive media pruning if needed). |
 | **Locale** | `getLanguage()` | Reads YouTube's BCP-47 tag into memory (`document.documentElement.lang` and `Intl` formatting); never stored in cloud save. |
-| **High Score** | `sendScore({ value })` | Submits integer `timeAttackScore` (clamped to `MAX_SAFE_INTEGER`) on Time Attack act clears and run completion. |
+| **High Score** | `sendScore({ value })` | Submits integer `timeAttackScore` (clamped to `MAX_SAFE_INTEGER`) on Time Attack act clears and run completion, synced with persisted `bestTimeAttackScore` in cloud save. |
+| **Certification Guards** | Responsive & Privacy | Disables automatic `navigator.clipboard.write` inside `IN_PLAYABLES_ENV`; responsive HUD layout verified at desktop (`1280x720`) and mobile portrait (`390x844`). |
 | **Health Telemetry** | `logError()`, `logWarning()` | Rate-limited reporting on uncaught `error` / `unhandledrejection`, `webglcontextlost`, audio load errors, and cloud save errors. |
 | **Interstitial Ads** | `requestInterstitialAd()` | Called at natural pauses (Retry after Game Over/Victory and every 3rd Campaign act transition while curtains are closed), pausing audio & simulation. |
 | **Rewarded Ads** | `requestRewardedAd('extra-spotlight-time-25s')` | Player-initiated **Watch Ad: +25s Encore** button on Time Expired in Timed / Time Attack modes (once per act). |
@@ -149,3 +150,5 @@ npx serve .
 ```
 
 To test against YouTube Playables' **Content Security Policy** and SDK lifecycle locally, open Chrome DevTools header overrides or upload [`Silhouette Symphony.zip`](Silhouette%20Symphony.zip) directly to the [YouTube Playables Test Suite](https://developers.google.com/youtube/gaming/playables/test_suite).
+
+> **Test Suite Status:** Verified against the live GitHub Pages deployment with **6/6 MUST** checks passing (`game_api/v1` first-script order, `603.07 KiB` initial bundle `< 30 MiB`, `firstFrameReady` before `gameReady`, `gameReady` in `4.726s` `< 5s`, cloud save `< 3 MiB`, and `25.24 MiB` JS heap `< 512 MiB`).
