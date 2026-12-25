@@ -866,36 +866,65 @@
 
     @media (max-width: 780px) {
       #ui-layer {
-        padding: 10px 12px;
+        padding: 8px 10px;
       }
       #hud-top {
-        grid-template-columns: 1fr auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         grid-template-rows: auto auto;
         gap: 6px;
+        width: 100%;
+        max-width: 100%;
       }
       .hud-left {
         grid-column: 1;
         grid-row: 1;
         min-width: 0;
+        max-width: none;
+        width: 100%;
         padding: 6px 10px;
       }
-      .hud-right {
+      .hud-center {
         grid-column: 2;
         grid-row: 1;
+        justify-self: end;
+        padding: 6px 9px;
+        gap: 8px;
       }
-      .hud-center {
+      .hud-right {
         grid-column: 1 / -1;
         grid-row: 2;
-        padding: 6px 12px;
+        justify-self: stretch;
+        justify-content: center;
+        width: 100%;
+        max-width: 100%;
+        gap: 4px;
+      }
+      #hud-bottom {
+        width: 100%;
+        max-width: 100%;
+        gap: 5px;
+      }
+      .bottom-controls-row {
+        width: 100%;
+        max-width: 100%;
+        gap: 6px;
+      }
+      .gel-bar {
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 100%;
+        padding: 5px 10px;
+        gap: 5px;
       }
       .act-title {
-        font-size: 15px;
+        font-size: 14px;
       }
       .icon-btn {
-        padding: 6px 9px;
-        font-size: 12px;
+        padding: 5px 7px;
+        font-size: 11px;
       }
       .control-hint {
+        max-width: 100%;
         font-size: 11px;
         padding: 4px 10px;
       }
